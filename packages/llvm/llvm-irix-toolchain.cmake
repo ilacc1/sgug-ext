@@ -1,0 +1,20 @@
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR mips)
+
+set(CMAKE_C_COMPILER /home/ivan/irix-cross/bin/mips-sgi-irix6.5-gcc)
+set(CMAKE_CXX_COMPILER /home/ivan/irix-cross/bin/mips-sgi-irix6.5-g++)
+set(CMAKE_AR /home/ivan/irix-cross/bin/mips-sgi-irix6.5-ar)
+set(CMAKE_RANLIB /home/ivan/irix-cross/bin/mips-sgi-irix6.5-ranlib)
+set(CMAKE_NM /home/ivan/irix-cross/bin/mips-sgi-irix6.5-nm)
+set(CMAKE_STRIP /home/ivan/irix-cross/bin/mips-sgi-irix6.5-strip)
+set(CMAKE_OBJCOPY /home/ivan/irix-cross/bin/mips-sgi-irix6.5-objcopy)
+set(CMAKE_READELF /home/ivan/irix-cross/bin/mips-sgi-irix6.5-readelf)
+
+set(CMAKE_FIND_ROOT_PATH /home/ivan/irix-sysroot)
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+
+set(CMAKE_C_FLAGS_INIT "-D__sgi -DIRIX -include ${CMAKE_CURRENT_LIST_DIR}/llvm-irix-compat.h")
+set(CMAKE_CXX_FLAGS_INIT "-D__sgi -DIRIX -include ${CMAKE_CURRENT_LIST_DIR}/llvm-irix-compat.h")

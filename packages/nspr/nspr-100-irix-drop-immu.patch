@@ -1,0 +1,30 @@
+Description: Drop unused kernel-only sys/immu.h include from IRIX entropy source
+ NSPR 4.21.1 includes <sys/immu.h> in the IRIX sources uxrng.c and irix.c. The IRIX 6.5
+ userland header references the kernel-only pte_t type and cannot be included
+ from user code. Neither file uses symbols from this header, so omit it.
+Forwarded: not-needed
+
+Index: nspr-4.21.1/nspr/pr/src/md/unix/uxrng.c
+===================================================================
+--- nspr-4.21.1.orig/nspr/pr/src/md/unix/uxrng.c
++++ nspr-4.21.1/nspr/pr/src/md/unix/uxrng.c
+@@ -131,7 +131,6 @@ GetHighResClock(void *buf, size_t maxbyt
+ #undef PRIVATE
+ #include <sys/mman.h>
+ #include <sys/syssgi.h>
+-#include <sys/immu.h>
+ #include <sys/systeminfo.h>
+ #include <sys/utsname.h>
+ 
+Index: nspr-4.21.1/nspr/pr/src/md/unix/irix.c
+===================================================================
+--- nspr-4.21.1.orig/nspr/pr/src/md/unix/irix.c
++++ nspr-4.21.1/nspr/pr/src/md/unix/irix.c
+@@ -14,7 +14,6 @@
+ #include <sys/mman.h>
+ #include <sys/syssgi.h>
+ #include <sys/time.h>
+-#include <sys/immu.h>
+ #include <sys/utsname.h>
+ #include <sys/sysmp.h>
+ #include <sys/pda.h>

@@ -1,0 +1,692 @@
+From: SGUG IRIX cross port
+Subject: [PATCH] IRIX 6.5 port (QtWebKit 5.212)
+
+The IRIX 6.5 libstdc++ configuration disables C99 math (the C library
+predates C99 for these), so WTF provides std::isfinite/std::signbit/
+std::isnan/std::isinf as compiler builtins under the shared
+SGUG_IRIX_STD_MATH_FIX guard (same approach as the Qt 5.13.2 IRIX port).
+Builtins need no libm symbols. The guard lives in wtf/StdLibExtras.h
+(included across WTF/JSC) with a copy in MathExtras.h.
+
+IRIX 6.5 struct tm has neither tm_gmtoff nor tm_zone and lacks timegm,
+so exclude __sgi where WTF assumes them for non-Windows non-Solaris.
+
+IRIX 6.5 has no posix_memalign; memalign is equivalent here.
+
+IRIX 6.5 sysconf has no _SC_PHYS_PAGES; fall back to the conservative
+RAM size guess.
+
+IRIX 6.5 has no pthread_getattr_np/pthread_attr_getstack; derive stack
+bounds from the current frame and the RLIMIT_STACK resource limit,
+and read the stack pointer from the signal-delivered ucontext.
+
+IRIX 6.5 has no MAP_ANON; anonymous mappings go through /dev/zero.
+
+WebKit FileSystem code assumes QLibrary unconditionally, but the RSE
+Qt 5.13.2 build disables the library feature; guard the include (the
+PlatformModule typedef already handles QT_NO_LIBRARY). The mapping
+helper also uses MAP_FILE, which IRIX lacks (zero where present).
+
+WebCore assumes PRId64 via transitive includes; include <inttypes.h>
+explicitly where used.
+
+WebCore NetworkStateNotifierQt uses QNetworkConfigurationManager,
+unavailable without the Qt bearer feature; guard uses with
+QT_NO_BEARERMANAGEMENT (from QtNetwork/qtnetwork-config.h) and assume
+online. QQuickWebView input-method overrides need the Qt im feature,
+absent here; guard them with QT_CONFIG(im) like QQuickItem does.
+
+JSC machine threads: IRIX 6.5 cannot query another thread's stack
+attributes, so skip pthread_getattr_np (bounds come from the resource
+limit); the stack pointer comes from the suspended thread's captured
+gregs ($29); stack capture falls back to the resource-limit estimate.
+IRIX 6.5 has no TLS runtime (__tls_get_addr), so the per-thread current
+thread pointer uses pthread thread-specific data with the same
+load()/store() interface instead of thread_local storage.
+ Source/JavaScriptCore/heap/MachineStackMarker.cpp | 48 ++++++++++++++++++++++
+ Source/WTF/wtf/FastMalloc.cpp                      |  5 +++++
+ Source/WTF/wtf/MathExtras.h                        | 20 ++++++++++++++++++++
+ Source/WTF/wtf/OSAllocatorPosix.cpp                  | 14 ++++++++++++--
+ Source/WTF/wtf/Platform.h                          |  2 +-
+ Source/WTF/wtf/RAMSize.cpp                         |  3 +++
+ Source/WTF/wtf/StackBounds.cpp                     | 17 +++++++++++++++++++
+ Source/WTF/wtf/StdLibExtras.h                      | 20 ++++++++++++++++++++
+ Source/WebCore/platform/FileSystem.cpp               |  4 ++++
+ Source/WebCore/platform/FileSystem.h                 |  2 ++
+ Source/WebCore/platform/network/ParsedContentRange.cpp |  1 +
+ Source/WebCore/platform/network/qt/NetworkStateNotifierQt.cpp |  7 ++++++-
+ Source/WebCore/platform/network/qt/NetworkStateNotifierPrivate.h |  5 +++++
+ Source/WebKit/qt/WebCoreSupport/QtPlatformPlugin.cpp | 13 +++++++++++++
+ Source/WebKit/qt/WebCoreSupport/QtPlatformPlugin.h   |  2 ++
+ Source/WebKit2/Platform/Module.h                    |  4 ++++
+ Source/WebKit2/Platform/qt/ModuleQt.cpp              | 13 +++++++++++++
+ Source/WebKit2/UIProcess/API/qt/qquickwebview.cpp     |  4 ++++
+ Source/WebKit2/UIProcess/API/qt/qquickwebview_p.h   |  4 ++++
+ Source/WebKit2/WebProcess/InjectedBundle/InjectedBundle.h |  7 ++++++-
+ Source/WebKit2/WebProcess/InjectedBundle/qt/InjectedBundleQt.cpp |  6 ++++++
+ Source/cmake/OptionsQt.cmake                       | 14 +++++++++-----
+ 22 files changed, 209 insertions(+), 8 deletions(-)
+
+diff --git a/Source/WTF/wtf/MathExtras.h b/Source/WTF/wtf/MathExtras.h
+--- a/Source/WTF/wtf/MathExtras.h
++++ b/Source/WTF/wtf/MathExtras.h
+@@ -42,6 +42,26 @@
+ #include <sys/types.h>
+ #include <machine/ieee.h>
+ #endif
++#if defined(__sgi) && !defined(SGUG_IRIX_STD_MATH_FIX)
++#define SGUG_IRIX_STD_MATH_FIX
++// IRIX 6.5 GCC 9 has no std isnan etc in cmath (QtWebKit 5.212).
++// libstdc++ turns off C99 math as IRIX lacks isinf.
++// Builtins need no libm symbols.
++namespace std {
++inline bool isnan(float f) { return __builtin_isnan(f); }
++inline bool isnan(double d) { return __builtin_isnan(d); }
++inline bool isnan(long double d) { return __builtin_isnan(d); }
++inline bool isinf(float f) { return __builtin_isinf(f); }
++inline bool isinf(double d) { return __builtin_isinf(d); }
++inline bool isinf(long double d) { return __builtin_isinf(d); }
++inline bool isfinite(float f) { return __builtin_isfinite(f); }
++inline bool isfinite(double d) { return __builtin_isfinite(d); }
++inline bool isfinite(long double d) { return __builtin_isfinite(d); }
++inline bool signbit(float f) { return __builtin_signbit(f); }
++inline bool signbit(double d) { return __builtin_signbit(d); }
++inline bool signbit(long double d) { return __builtin_signbit(d); }
++} // namespace std
++#endif
+ 
+ #ifndef M_PI
+ const double piDouble = 3.14159265358979323846;
+diff --git a/Source/WTF/wtf/Platform.h b/Source/WTF/wtf/Platform.h
+--- a/Source/WTF/wtf/Platform.h
++++ b/Source/WTF/wtf/Platform.h
+@@ -637,7 +637,7 @@
+ #define HAVE_STAT_BIRTHTIME 1
+ #endif
+ 
+-#if !OS(WINDOWS) && !OS(SOLARIS)
++#if !OS(WINDOWS) && !OS(SOLARIS) && !defined(__sgi)
+ #define HAVE_TM_GMTOFF 1
+ #define HAVE_TM_ZONE 1
+ #define HAVE_TIMEGM 1
+diff --git a/Source/WTF/wtf/FastMalloc.cpp b/Source/WTF/wtf/FastMalloc.cpp
+--- a/Source/WTF/wtf/FastMalloc.cpp
++++ b/Source/WTF/wtf/FastMalloc.cpp
+@@ -107,7 +107,12 @@
+ void* fastAlignedMalloc(size_t alignment, size_t size) 
+ {
+     void* p = nullptr;
++#if defined(__sgi)
++    /* IRIX 6.5 has no posix_memalign; memalign is equivalent here. */
++    p = memalign(alignment, size);
++#else
+     posix_memalign(&p, alignment, size);
++#endif
+     return p;
+ }
+ 
+diff --git a/Source/WTF/wtf/RAMSize.cpp b/Source/WTF/wtf/RAMSize.cpp
+--- a/Source/WTF/wtf/RAMSize.cpp
++++ b/Source/WTF/wtf/RAMSize.cpp
+@@ -71,6 +71,9 @@
+     // Round up the memory size to a multiple of 128MB because max_mem may not be exactly 512MB
+     // (for example) and we have code that depends on those boundaries.
+     return ((sizeAccordingToKernel + multiple - 1) / multiple) * multiple;
++#elif defined(__sgi)
++    // IRIX 6.5 sysconf has no _SC_PHYS_PAGES; use the conservative guess.
++    return ramSizeGuess;
+ #elif OS(UNIX)
+     long pages = sysconf(_SC_PHYS_PAGES);
+     long pageSize = sysconf(_SC_PAGE_SIZE);
+diff --git a/Source/WTF/wtf/StackBounds.cpp b/Source/WTF/wtf/StackBounds.cpp
+--- a/Source/WTF/wtf/StackBounds.cpp
++++ b/Source/WTF/wtf/StackBounds.cpp
+@@ -35,6 +35,11 @@
+ 
+ #include <thread.h>
+ 
++#elif defined(__sgi)
++
++#include <pthread.h>
++#include <sys/resource.h>
++
+ #elif OS(UNIX)
+ 
+ #include <pthread.h>
+@@ -89,6 +94,20 @@
+     m_bound = static_cast<char*>(m_origin) - stack.ss_size;
+ #endif
+ }
++#elif defined(__sgi)
++// IRIX 6.5 has no pthread_getattr_np/pthread_attr_getstack; derive bounds
++// from the current frame and the RLIMIT_STACK resource limit.
++void StackBounds::initialize()
++{
++    int dummy;
++    void* stackTop = &dummy;
++    struct rlimit stackLimit;
++    size_t size = 8 * 1024 * 1024;
++    if (!getrlimit(RLIMIT_STACK, &stackLimit) && stackLimit.rlim_cur != RLIM_INFINITY)
++        size = static_cast<size_t>(stackLimit.rlim_cur);
++    m_origin = stackTop;
++    m_bound = static_cast<char*>(stackTop) - size;
++}
+ 
+ #elif OS(UNIX)
+ 
+diff --git a/Source/WTF/wtf/OSAllocatorPosix.cpp b/Source/WTF/wtf/OSAllocatorPosix.cpp
+--- a/Source/WTF/wtf/OSAllocatorPosix.cpp
++++ b/Source/WTF/wtf/OSAllocatorPosix.cpp
+@@ -31,6 +31,16 @@
+ #include "PageAllocation.h"
+ #include <errno.h>
+ #include <sys/mman.h>
++#if defined(__sgi)
++#include <fcntl.h>
++// IRIX 6.5 has no MAP_ANON; anonymous mappings go through /dev/zero.
++static int zeroFd()
++{
++    static int fd = open("/dev/zero", O_RDWR);
++    return fd;
++}
++#define MAP_ANON 0
++#endif
+ #include <wtf/Assertions.h>
+ 
+ namespace WTF {
+@@ -54,7 +64,7 @@
+ #endif
+     UNUSED_PARAM(includesGuardPages);
+ 
+-    void* result = mmap(0, bytes, PROT_NONE, MAP_NORESERVE | MAP_PRIVATE | MAP_ANON, -1, 0);
++    void* result = mmap(0, bytes, PROT_NONE, MAP_NORESERVE | MAP_PRIVATE | MAP_ANON, zeroFd(), 0);
+     if (result == MAP_FAILED)
+         CRASH();
+ #if CPU(MIPS)
+@@ -66,7 +76,7 @@
+         // Not in 256MB region, try to map double size.
+         if (munmap(result, bytes))
+             CRASH();
+-        result = mmap(0, 2 * bytes, PROT_NONE, MAP_NORESERVE | MAP_PRIVATE | MAP_ANON, -1, 0);
++        result = mmap(0, 2 * bytes, PROT_NONE, MAP_NORESERVE | MAP_PRIVATE | MAP_ANON, zeroFd(), 0);
+         if (result == MAP_FAILED)
+             CRASH();
+         if (isWithin256MB(result, bytes)) {
+@@ -115,6 +125,8 @@
+ 
+ #if OS(DARWIN)
+     int fd = usage;
++#elif defined(__sgi)
++    int fd = zeroFd();
+ #else
+     UNUSED_PARAM(usage);
+     int fd = -1;
+diff --git a/Source/WTF/wtf/StdLibExtras.h b/Source/WTF/wtf/StdLibExtras.h
+--- a/Source/WTF/wtf/StdLibExtras.h
++++ b/Source/WTF/wtf/StdLibExtras.h
+@@ -31,6 +31,26 @@
+ #include <memory>
+ #include <wtf/Assertions.h>
+ #include <wtf/CheckedArithmetic.h>
++#if defined(__sgi) && !defined(SGUG_IRIX_STD_MATH_FIX)
++#define SGUG_IRIX_STD_MATH_FIX
++// IRIX 6.5 GCC 9 has no std isnan etc in cmath (QtWebKit 5.212).
++// libstdc++ turns off C99 math as IRIX lacks isinf.
++// Builtins need no libm symbols.
++namespace std {
++inline bool isnan(float f) { return __builtin_isnan(f); }
++inline bool isnan(double d) { return __builtin_isnan(d); }
++inline bool isnan(long double d) { return __builtin_isnan(d); }
++inline bool isinf(float f) { return __builtin_isinf(f); }
++inline bool isinf(double d) { return __builtin_isinf(d); }
++inline bool isinf(long double d) { return __builtin_isinf(d); }
++inline bool isfinite(float f) { return __builtin_isfinite(f); }
++inline bool isfinite(double d) { return __builtin_isfinite(d); }
++inline bool isfinite(long double d) { return __builtin_isfinite(d); }
++inline bool signbit(float f) { return __builtin_signbit(f); }
++inline bool signbit(double d) { return __builtin_signbit(d); }
++inline bool signbit(long double d) { return __builtin_signbit(d); }
++} // namespace std
++#endif
+ 
+ // This was used to declare and define a static local variable (static T;) so that
+ //  it was leaked so that its destructors were not called at exit.
+diff --git a/Source/JavaScriptCore/heap/MachineStackMarker.cpp b/Source/JavaScriptCore/heap/MachineStackMarker.cpp
+--- a/Source/JavaScriptCore/heap/MachineStackMarker.cpp
++++ b/Source/JavaScriptCore/heap/MachineStackMarker.cpp
+@@ -51,6 +51,9 @@
+ 
+ #include <sys/mman.h>
+ #include <unistd.h>
++#if defined(__sgi)
++#include <sys/resource.h>
++#endif
+ 
+ #if OS(SOLARIS)
+ #include <thread.h>
+@@ -68,7 +71,33 @@
+ // We use SIGUSR2 to suspend and resume machine threads in JavaScriptCore.
+ static const int SigThreadSuspendResume = SIGUSR2;
+ static StaticLock globalSignalLock;
++#if defined(__sgi)
++// IRIX 6.5 has no TLS runtime (__tls_get_addr); emulate thread_local with
++// pthread thread-specific data. Same load()/store() interface as above.
++namespace {
++pthread_key_t currentThreadKey;
++pthread_once_t currentThreadKeyOnce = PTHREAD_ONCE_INIT;
++void initCurrentThreadKey()
++{
++    pthread_key_create(&currentThreadKey, nullptr);
++}
++}
++struct ThreadLocalCurrentThread {
++    JSC::MachineThreads::Thread* load()
++    {
++        pthread_once(&currentThreadKeyOnce, initCurrentThreadKey);
++        return static_cast<JSC::MachineThreads::Thread*>(pthread_getspecific(currentThreadKey));
++    }
++    void store(JSC::MachineThreads::Thread* thread)
++    {
++        pthread_once(&currentThreadKeyOnce, initCurrentThreadKey);
++        pthread_setspecific(currentThreadKey, thread);
++    }
++};
++static ThreadLocalCurrentThread threadLocalCurrentThread;
++#else
+ thread_local static std::atomic<JSC::MachineThreads::Thread*> threadLocalCurrentThread;
++#endif
+ 
+ static void pthreadSignalHandlerSuspendResume(int, siginfo_t*, void* ucontext)
+ {
+@@ -488,6 +517,9 @@
+     // e.g. on FreeBSD 5.4, neundorf@kde.org
+     pthread_attr_get_np(platformThread, &regs.attribute);
+ #endif
++#elif defined(__sgi)
++    // IRIX 6.5 has no pthread_getattr_np; stack bounds come from the
++    // resource limit instead, so the attribute needs no further setup.
+ #else
+     // FIXME: this function is non-portable; other POSIX systems may have different np alternatives
+     pthread_getattr_np(platformThread, &regs.attribute);
+@@ -581,6 +613,9 @@
+ #else
+ #error Unknown Architecture
+ #endif
++#elif defined(__sgi)
++    // IRIX captures gregs in the signal-delivered ucontext; $29 is the stack pointer.
++    return reinterpret_cast<void*>(static_cast<uintptr_t>(regs.machineContext.gregs[29]));
+ 
+ #else
+     void* stackBase = 0;
+@@ -590,6 +625,19 @@
+     int rc = pthread_stackseg_np(pthread_self(), &ss);
+     stackBase = (void*)((size_t) ss.ss_sp - ss.ss_size);
+     stackSize = ss.ss_size;
++#elif defined(__sgi)
++    // IRIX 6.5 has no pthread_attr_getstack; estimate from the resource
++    // limit instead (same approach as WTF::StackBounds).
++    int rc = 0;
++    {
++        int dummy;
++        stackBase = &dummy;
++        struct rlimit stackLimit;
++        size_t size = 8 * 1024 * 1024;
++        if (!getrlimit(RLIMIT_STACK, &stackLimit) && stackLimit.rlim_cur != RLIM_INFINITY)
++            size = static_cast<size_t>(stackLimit.rlim_cur);
++        stackSize = size;
++    }
+ #else
+     int rc = pthread_attr_getstack(&regs.attribute, &stackBase, &stackSize);
+ #endif
+diff --git a/Source/WebCore/platform/FileSystem.h b/Source/WebCore/platform/FileSystem.h
+--- a/Source/WebCore/platform/FileSystem.h
++++ b/Source/WebCore/platform/FileSystem.h
+@@ -43,7 +43,9 @@
+ 
+ #if PLATFORM(QT)
+ #include <QFile>
++#ifndef QT_NO_LIBRARY
+ #include <QLibrary>
++#endif
+ #if defined(Q_OS_WIN32)
+ #include <windows.h>
+ #endif
+diff --git a/Source/WebCore/platform/FileSystem.cpp b/Source/WebCore/platform/FileSystem.cpp
+--- a/Source/WebCore/platform/FileSystem.cpp
++++ b/Source/WebCore/platform/FileSystem.cpp
+@@ -34,6 +34,10 @@
+ #if !OS(WINDOWS)
+ #include <fcntl.h>
+ #include <sys/mman.h>
++#if defined(__sgi) && !defined(MAP_FILE)
++/* IRIX 6.5 has no MAP_FILE (BSD extension, zero where present). */
++#define MAP_FILE 0
++#endif
+ #include <sys/stat.h>
+ #include <unistd.h>
+ #endif
+diff --git a/Source/WebCore/platform/network/ParsedContentRange.cpp b/Source/WebCore/platform/network/ParsedContentRange.cpp
+--- a/Source/WebCore/platform/network/ParsedContentRange.cpp
++++ b/Source/WebCore/platform/network/ParsedContentRange.cpp
+@@ -24,6 +24,7 @@
+  */
+ 
+ #include "config.h"
++#include <inttypes.h>
+ #include "ParsedContentRange.h"
+ 
+ #include <wtf/text/WTFString.h>
+diff --git a/Source/WebCore/platform/network/qt/NetworkStateNotifierQt.cpp b/Source/WebCore/platform/network/qt/NetworkStateNotifierQt.cpp
+--- a/Source/WebCore/platform/network/qt/NetworkStateNotifierQt.cpp
++++ b/Source/WebCore/platform/network/qt/NetworkStateNotifierQt.cpp
+@@ -23,7 +23,9 @@
+ #if (PLATFORM(QT) && !defined(QT_NO_BEARERMANAGEMENT))
+ 
+ #include "NetworkStateNotifierPrivate.h"
++#ifndef QT_NO_BEARERMANAGEMENT
+ #include <QNetworkConfigurationManager>
++#endif
+ #include <QTimer>
+ 
+ namespace WebCore {
+@@ -63,9 +65,14 @@
+ 
+ void NetworkStateNotifierPrivate::initialize()
+ {
++#ifndef QT_NO_BEARERMANAGEMENT
+     m_configurationManager = std::make_unique<QNetworkConfigurationManager>();
+     setOnlineState(m_configurationManager->isOnline());
+     connect(m_configurationManager.get(), SIGNAL(onlineStateChanged(bool)), this, SLOT(setOnlineState(bool)));
++#else
++    // No bearer management on this platform; assume we are online.
++    setOnlineState(true);
++#endif
+ }
+ 
+ NetworkStateNotifierPrivate::~NetworkStateNotifierPrivate()
+diff --git a/Source/WebCore/platform/network/qt/NetworkStateNotifierPrivate.h b/Source/WebCore/platform/network/qt/NetworkStateNotifierPrivate.h
+--- a/Source/WebCore/platform/network/qt/NetworkStateNotifierPrivate.h
++++ b/Source/WebCore/platform/network/qt/NetworkStateNotifierPrivate.h
+@@ -21,9 +21,12 @@
+ #define NetworkStateNotifierPrivate_h
+ 
+ #include <QObject>
++#include <QtNetwork/qtnetwork-config.h>
+ 
+ QT_BEGIN_NAMESPACE
++#ifndef QT_NO_BEARERMANAGEMENT
+ class QNetworkConfigurationManager;
++#endif
+ QT_END_NAMESPACE
+ 
+ namespace WebCore {
+@@ -46,7 +49,9 @@
+     void initialize();
+ 
+ public:
++#ifndef QT_NO_BEARERMANAGEMENT
+     std::unique_ptr<QNetworkConfigurationManager> m_configurationManager;
++#endif
+     bool m_online;
+     bool m_networkAccessAllowed;
+     NetworkStateNotifier* m_notifier;
+diff --git a/Source/WebKit2/Platform/Module.h b/Source/WebKit2/Platform/Module.h
+--- a/Source/WebKit2/Platform/Module.h
++++ b/Source/WebKit2/Platform/Module.h
+@@ -34,8 +34,10 @@
+ #endif
+ 
+ #if PLATFORM(QT)
++#ifndef QT_NO_LIBRARY
+ #include <QLibrary>
+ #endif
++#endif
+ 
+ #if PLATFORM(GTK)
+ typedef struct _GModule GModule;
+@@ -79,7 +81,9 @@
+     CFBundleRefNum m_bundleResourceMap;
+ #endif
+ #elif PLATFORM(QT)
++#ifndef QT_NO_LIBRARY
+     QLibrary m_lib;
++#endif
+ #elif PLATFORM(GTK)
+     GModule* m_handle;
+ #elif PLATFORM(EFL)
+diff --git a/Source/WebKit2/Platform/qt/ModuleQt.cpp b/Source/WebKit2/Platform/qt/ModuleQt.cpp
+--- a/Source/WebKit2/Platform/qt/ModuleQt.cpp
++++ b/Source/WebKit2/Platform/qt/ModuleQt.cpp
+@@ -31,20 +31,33 @@
+ 
+ bool Module::load()
+ {
++#ifndef QT_NO_LIBRARY
+     m_lib.setFileName(static_cast<QString>(m_path));
+     m_lib.setLoadHints(QLibrary::ResolveAllSymbolsHint);
+     return m_lib.load();
++#else
++    // No Qt library support on this platform; modules cannot be loaded.
++    return false;
++#endif
+ }
+ 
+ void Module::unload()
+ {
++#ifndef QT_NO_LIBRARY
+     m_lib.unload();
++#endif
+ }
+ 
+ void* Module::platformFunctionPointer(const char* functionName) const
+ {
++#ifndef QT_NO_LIBRARY
+     // Unfortunately QLibrary::resolve is not const.
+     return reinterpret_cast<void*>(const_cast<QLibrary*>(&m_lib)->resolve(functionName));
++#else
++    // No Qt library support on this platform; modules cannot be loaded.
++    (void)functionName;
++    return nullptr;
++#endif
+ }
+ 
+ }
+diff --git a/Source/WebKit2/UIProcess/API/qt/qquickwebview_p.h b/Source/WebKit2/UIProcess/API/qt/qquickwebview_p.h
+--- a/Source/WebKit2/UIProcess/API/qt/qquickwebview_p.h
++++ b/Source/WebKit2/UIProcess/API/qt/qquickwebview_p.h
+@@ -135,7 +135,9 @@
+     bool canGoForward() const;
+     bool loading() const;
+ 
++#if QT_CONFIG(im)
+     QVariant inputMethodQuery(Qt::InputMethodQuery property) const Q_DECL_OVERRIDE;
++#endif // QT_CONFIG(im)
+ 
+     QPointF mapToWebContent(const QPointF&) const;
+     QRectF mapRectToWebContent(const QRectF&) const;
+@@ -181,7 +183,9 @@
+     void componentComplete() Q_DECL_OVERRIDE;
+     void keyPressEvent(QKeyEvent*) Q_DECL_OVERRIDE;
+     void keyReleaseEvent(QKeyEvent*) Q_DECL_OVERRIDE;
++#if QT_CONFIG(im)
+     void inputMethodEvent(QInputMethodEvent*) Q_DECL_OVERRIDE;
++#endif // QT_CONFIG(im)
+     void focusInEvent(QFocusEvent*) Q_DECL_OVERRIDE;
+     void itemChange(ItemChange change, const ItemChangeData &value) Q_DECL_OVERRIDE;
+     void touchEvent(QTouchEvent*) Q_DECL_OVERRIDE;
+diff --git a/Source/WebKit2/UIProcess/API/qt/qquickwebview.cpp b/Source/WebKit2/UIProcess/API/qt/qquickwebview.cpp
+--- a/Source/WebKit2/UIProcess/API/qt/qquickwebview.cpp
++++ b/Source/WebKit2/UIProcess/API/qt/qquickwebview.cpp
+@@ -2026,6 +2026,7 @@
+     return WKStringCopyQString(t.get());
+ }
+ 
++#if QT_CONFIG(im)
+ QVariant QQuickWebView::inputMethodQuery(Qt::InputMethodQuery property) const
+ {
+     Q_D(const QQuickWebView);
+@@ -2053,6 +2054,7 @@
+         return QQuickFlickable::inputMethodQuery(property);
+     }
+ }
++#endif // QT_CONFIG(im)
+ 
+ /*!
+     internal
+@@ -2131,11 +2133,13 @@
+     d->pageEventHandler->handleKeyReleaseEvent(event);
+ }
+ 
++#if QT_CONFIG(im)
+ void QQuickWebView::inputMethodEvent(QInputMethodEvent* event)
+ {
+     Q_D(QQuickWebView);
+     d->pageEventHandler->handleInputMethodEvent(event);
+ }
++#endif // QT_CONFIG(im)
+ 
+ void QQuickWebView::focusInEvent(QFocusEvent* event)
+ {
+diff --git a/Source/WebKit2/WebProcess/InjectedBundle/InjectedBundle.h b/Source/WebKit2/WebProcess/InjectedBundle/InjectedBundle.h
+--- a/Source/WebKit2/WebProcess/InjectedBundle/InjectedBundle.h
++++ b/Source/WebKit2/WebProcess/InjectedBundle/InjectedBundle.h
+@@ -37,8 +37,10 @@
+ #include <wtf/text/WTFString.h>
+ 
+ #if PLATFORM(QT)
++#ifndef QT_NO_LIBRARY
+ #include <QLibrary>
+ #endif
++#endif
+ 
+ #if PLATFORM(GTK)
+ typedef struct _GModule GModule;
+@@ -70,7 +72,11 @@
+ #if USE(FOUNDATION)
+ typedef NSBundle *PlatformBundle;
+ #elif PLATFORM(QT)
++#ifndef QT_NO_LIBRARY
+ typedef QLibrary PlatformBundle;
++#else
++typedef void* PlatformBundle;
++#endif
+ #elif PLATFORM(GTK)
+ typedef ::GModule* PlatformBundle;
+ #elif PLATFORM(EFL)
+diff --git a/Source/WebKit2/WebProcess/InjectedBundle/qt/InjectedBundleQt.cpp b/Source/WebKit2/WebProcess/InjectedBundle/qt/InjectedBundleQt.cpp
+--- a/Source/WebKit2/WebProcess/InjectedBundle/qt/InjectedBundleQt.cpp
++++ b/Source/WebKit2/WebProcess/InjectedBundle/qt/InjectedBundleQt.cpp
+@@ -40,6 +40,7 @@
+     if (m_path.isEmpty())
+         return true;
+ 
++#ifndef QT_NO_LIBRARY
+     m_platformBundle.setFileName(static_cast<QString>(m_path));
+     if (!m_platformBundle.load()) {
+         qWarning("Error loading the injected bundle: %s", qPrintable(m_platformBundle.errorString()));
+@@ -56,6 +57,10 @@
+ 
+     initializeFunction(toAPI(this), toAPI(initializationUserData));
+     return true;
++#else
++    qWarning("Injected bundles are not supported (Qt built without the library feature).");
++    return false;
++#endif
+ }
+ 
+ void InjectedBundle::setBundleParameter(const WTF::String&, const IPC::DataReference&)
+diff --git a/Source/WebKit/qt/WebCoreSupport/QtPlatformPlugin.h b/Source/WebKit/qt/WebCoreSupport/QtPlatformPlugin.h
+--- a/Source/WebKit/qt/WebCoreSupport/QtPlatformPlugin.h
++++ b/Source/WebKit/qt/WebCoreSupport/QtPlatformPlugin.h
+@@ -60,7 +60,9 @@
+ private:
+     bool m_loaded;
+     QWebKitPlatformPlugin* m_plugin;
++#ifndef QT_NO_LIBRARY
+     QPluginLoader m_loader;
++#endif
+     bool load();
+     bool load(const QString& file);
+     bool loadStaticallyLinkedPlugin();
+diff --git a/Source/WebKit/qt/WebCoreSupport/QtPlatformPlugin.cpp b/Source/WebKit/qt/WebCoreSupport/QtPlatformPlugin.cpp
+--- a/Source/WebKit/qt/WebCoreSupport/QtPlatformPlugin.cpp
++++ b/Source/WebKit/qt/WebCoreSupport/QtPlatformPlugin.cpp
+@@ -29,6 +29,7 @@
+ 
+ bool QtPlatformPlugin::load(const QString& file)
+ {
++#ifndef QT_NO_LIBRARY
+     m_loader.setFileName(file);
+     if (!m_loader.load())
+         return false;
+@@ -42,10 +43,15 @@
+ 
+     m_loader.unload();
+     return false;
++#else
++    (void)file;
++    return false;
++#endif
+ }
+ 
+ bool QtPlatformPlugin::load()
+ {
++#ifndef QT_NO_LIBRARY
+     const QLatin1String suffix("/webkit/");
+     const QStringList paths = QCoreApplication::libraryPaths();
+ 
+@@ -60,11 +66,16 @@
+         }
+     }
+     return false;
++#else
++    return false;
++#endif
+ }
+ 
+ QtPlatformPlugin::~QtPlatformPlugin()
+ {
++#ifndef QT_NO_LIBRARY
+     m_loader.unload();
++#endif
+ }
+ 
+ bool QtPlatformPlugin::loadStaticallyLinkedPlugin()
+@@ -92,8 +103,10 @@
+     static QString pluginPath;
+ 
+     if (pluginPath.isNull()) {
++#ifndef QT_NO_LIBRARY
+         if (load())
+             pluginPath = m_loader.fileName();
++#endif
+     } else
+         load(pluginPath);
+ 
+diff --git a/Source/cmake/OptionsQt.cmake b/Source/cmake/OptionsQt.cmake
+--- a/Source/cmake/OptionsQt.cmake
++++ b/Source/cmake/OptionsQt.cmake
+@@ -650,14 +650,18 @@
+ # Optimize binary size for release builds by removing dead sections on unix/gcc.
+ if (COMPILER_IS_GCC_OR_CLANG AND UNIX)
+     if (NOT APPLE)
+-        set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -ffunction-sections -fdata-sections")
+-        set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -ffunction-sections -fdata-sections")
+-        set(CMAKE_SHARED_LINKER_FLAGS_RELEASE "${CMAKE_SHARED_LINKER_FLAGS_RELEASE} -Wl,--gc-sections")
++# SGUG IRIX: GNU ld 2.23 discards MIPS stubs and init scaffolding with --gc-sections (QtWebKit 5.212). RSE Qt builds without these flags, so skip them for the IRIX cross build (toolchain defines IRIX_SYSROOT while CMAKE_SYSTEM_NAME stays Linux).
++        if (NOT DEFINED IRIX_SYSROOT)
++            set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -ffunction-sections -fdata-sections")
++            set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -ffunction-sections -fdata-sections")
++            set(CMAKE_SHARED_LINKER_FLAGS_RELEASE "${CMAKE_SHARED_LINKER_FLAGS_RELEASE} -Wl,--gc-sections")
++        endif ()
+     endif ()
+ 
+     if (NOT SHARED_CORE)
+-        set(CMAKE_C_FLAGS "-fvisibility=hidden ${CMAKE_C_FLAGS}")
+-        set(CMAKE_CXX_FLAGS "-fvisibility=hidden -fvisibility-inlines-hidden ${CMAKE_CXX_FLAGS}")
++# SGUG IRIX: RSE Qt is built without hidden visibility, so Qt export macros (QWEBKIT_EXPORT etc.) expand to nothing here. With -fvisibility=hidden that hides the entire public API including moc-generated code, which the linker then drops from the DSOs. Match RSE Qt: build everything with default visibility.
++#        set(CMAKE_C_FLAGS "-fvisibility=hidden ${CMAKE_C_FLAGS}")
++#        set(CMAKE_CXX_FLAGS "-fvisibility=hidden -fvisibility-inlines-hidden ${CMAKE_CXX_FLAGS}")
+     endif ()
+ endif ()
+ 

@@ -1,0 +1,46 @@
+#!/bin/sh
+case "$0" in
+  */*)
+    bindir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+    ;;
+  *)
+    bindir=$(CDPATH= cd -- "$(dirname -- "$(command -v "$0")")" && pwd)
+    ;;
+esac
+prefix=$(CDPATH= cd -- "$bindir/.." && pwd)
+
+llvm_libs="-lLLVMAnalysis -lLLVMAsmParser -lLLVMAsmPrinter -lLLVMBinaryFormat -lLLVMBitReader -lLLVMBitWriter -lLLVMCodeGen -lLLVMCore -lLLVMCoroutines -lLLVMCoverage -lLLVMDebugInfoCodeView -lLLVMDebugInfoDWARF -lLLVMDebugInfoMSF -lLLVMDebugInfoPDB -lLLVMDemangle -lLLVMDlltoolDriver -lLLVMExecutionEngine -lLLVMGlobalISel -lLLVMIRReader -lLLVMInstCombine -lLLVMInstrumentation -lLLVMInterpreter -lLLVMLibDriver -lLLVMLineEditor -lLLVMLinker -lLLVMMC -lLLVMMCDisassembler -lLLVMMCJIT -lLLVMMCParser -lLLVMMIRParser -lLLVMMipsAsmParser -lLLVMMipsAsmPrinter -lLLVMMipsCodeGen -lLLVMMipsDesc -lLLVMMipsDisassembler -lLLVMMipsInfo -lLLVMObjCARCOpts -lLLVMObject -lLLVMObjectYAML -lLLVMOption -lLLVMOrcJIT -lLLVMPasses -lLLVMProfileData -lLLVMRuntimeDyld -lLLVMScalarOpts -lLLVMSelectionDAG -lLLVMSupport -lLLVMSymbolize -lLLVMTableGen -lLLVMTarget -lLLVMTransformUtils -lLLVMVectorize -lLLVMXRay -lLLVMipo"
+
+case "$1" in
+  --cxxflags)
+    echo "-I$prefix/include"
+    ;;
+  --ldflags)
+    echo "-L$prefix/lib32"
+    ;;
+  --libs)
+    echo "$llvm_libs -latomic -lpthread -ldl -lm"
+    ;;
+  --version)
+    echo "5.0"
+    ;;
+  --prefix)
+    echo "$prefix"
+    ;;
+  --includedir)
+    echo "$prefix/include"
+    ;;
+  --libdir)
+    echo "$prefix/lib32"
+    ;;
+  --bindir)
+    echo "$prefix/bin"
+    ;;
+  --targets-built)
+    echo "Mips"
+    ;;
+  *)
+    echo "unknown option $*" >&2
+    exit 1
+    ;;
+esac

@@ -1,0 +1,31 @@
+# Viper Browser 0.5: Qt 5.13.2 needs explicit QStyle includes.
+--- a/Browser/MainWindow.cpp
++++ b/Browser/MainWindow.cpp
+@@ -42,6 +42,7 @@
+ #include <QPushButton>
+ #include <QShortcut>
+ #include <QSplitter>
++#include <QStyle>
+ #include <QTimer>
+ #include <QToolButton>
+ #include <QWebElement>
+--- a/Browser/Downloads/DownloadItem.cpp
++++ b/Browser/Downloads/DownloadItem.cpp
+@@ -13,6 +13,7 @@
+ #include <QMimeDatabase>
+ #include <QMimeType>
+ #include <QNetworkReply>
++#include <QStyle>
+ 
+ QMimeDatabase mimeDB;
+ 
+--- a/Browser/Widgets/FindTextWidget.cpp
++++ b/Browser/Widgets/FindTextWidget.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include <QPaintEvent>
+ #include <QPlainTextEdit>
++#include <QStyle>
+ #include <QTextCharFormat>
+ #include <QTextCursor>
+ #include <QTextDocument>

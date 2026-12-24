@@ -1,0 +1,56 @@
+# ===========================================================================
+# 32-bit big-endian CLoop (LLInt) payload-offset fix (QtWebKit 5.212.0-alpha3).
+#
+# The IRIX/MIPS target is 32-bit big-endian, so JavaScriptCore uses the
+# JSVALUE32_64 value representation and PayloadOffset is 4 (not 0). Three
+# LLInt field reads in LowLevelInterpreter32_64.asm omit PayloadOffset and
+# therefore load the JSValue tag word instead of the payload (cell pointer)
+# on big-endian:
+#   - Structure::m_prototype in the .opPutById transition-chain fast path
+#     (two reads),
+#   - Callee in the VM throw path.
+# Big-endian then yields a JSValue tag constant (e.g. 0xfffffffb) where a
+# cell pointer is expected, and CLoop::execute faults with SIGBUS on the
+# following dereference. This makes the three sites consistent with line 1222
+# and the other Callee reads, which already add PayloadOffset; the JSVALUE64
+# branches keep 64-bit builds unchanged.
+# ===========================================================================
+--- a/Source/JavaScriptCore/llint/LowLevelInterpreter32_64.asm
++++ b/Source/JavaScriptCore/llint/LowLevelInterpreter32_64.asm
+@@ -1500,13 +1500,21 @@
+     loadp StructureChain::m_vector[t3], t3
+     assert(macro (ok) btpnz t3, ok end)
+ 
+-    loadp Structure::m_prototype[t2], t2
++    if JSVALUE64
++        loadp Structure::m_prototype[t2], t2
++    else
++        loadp Structure::m_prototype + PayloadOffset[t2], t2
++    end
+     btpz t2, .opPutByIdTransitionChainDone
+ .opPutByIdTransitionChainLoop:
+     loadp [t3], t1
+     bpneq t1, JSCell::m_structureID[t2], .opPutByIdSlow
+     addp 4, t3
+-    loadp Structure::m_prototype[t1], t2
++    if JSVALUE64
++        loadp Structure::m_prototype[t1], t2
++    else
++        loadp Structure::m_prototype + PayloadOffset[t1], t2
++    end
+     btpnz t2, .opPutByIdTransitionChainLoop
+ 
+ .opPutByIdTransitionChainDone:
+@@ -1984,7 +1992,11 @@
+     # When throwing from the interpreter (i.e. throwing from LLIntSlowPaths), so
+     # the throw target is not necessarily interpreted code, we come to here.
+     # This essentially emulates the JIT's throwing protocol.
+-    loadp Callee[cfr], t1
++    if JSVALUE64
++        loadp Callee[cfr], t1
++    else
++        loadp Callee + PayloadOffset[cfr], t1
++    end
+     andp MarkedBlockMask, t1
+     loadp MarkedBlock::m_weakSet + WeakSet::m_vm[t1], t1
+     copyCalleeSavesToVMCalleeSavesBuffer(t1, t2)

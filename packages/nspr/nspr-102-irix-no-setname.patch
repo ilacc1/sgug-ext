@@ -1,0 +1,28 @@
+Description: Skip pthread_setname_np lookup on IRIX
+ IRIX libc has no pthread_setname_np and its dlfcn.h does not define
+ RTLD_DEFAULT. Keep the logical thread name and return success without
+ attempting the optional dynamic symbol lookup.
+Forwarded: not-needed
+
+Index: nspr-4.21.1/nspr/pr/src/pthreads/ptthread.c
+===================================================================
+--- nspr-4.21.1.orig/nspr/pr/src/pthreads/ptthread.c
++++ nspr-4.21.1/nspr/pr/src/pthreads/ptthread.c
+@@ -1636,6 +1636,9 @@ PR_IMPLEMENT(PRStatus) PR_SetCurrentThre
+ #elif defined(NETBSD)
+     result = pthread_setname_np(thread->id, "%s", (void *)name);
+ #else /* not BSD */
++#if defined(IRIX)
++    return PR_SUCCESS;
++#else
+     /*
+      * On OSX, pthread_setname_np is only available in 10.6 or later, so test
+      * for it at runtime.  It also may not be available on all linux distros.
+@@ -1677,6 +1680,7 @@ PR_IMPLEMENT(PRStatus) PR_SetCurrentThre
+ #else
+     result = dynamic_pthread_setname_np(thread->id, name);
+ #endif
++#endif /* IRIX */
+ #endif /* not BSD */
+ 
+     if (result) {

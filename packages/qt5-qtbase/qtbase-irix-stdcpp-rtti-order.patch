@@ -1,0 +1,12 @@
+--- a/mkspecs/irix-g++/qmake.conf
++++ b/mkspecs/irix-g++/qmake.conf
+@@ -60,7 +60,8 @@
+ QMAKE_LFLAGS_NOUNDEF	= 
+ QMAKE_LFLAGS_RPATH	= -Wl,-rpath,
+ 
+-QMAKE_LIBS		= -lC -lssl -lcrypto
++QMAKE_LIBS		= -lstdc++ -lC -lssl -lcrypto
++# GCC libstdc++ must precede IRIX libC, whose incompatible __dynamic_cast crashes GCC RTTI (Qt 5.13.2).
+ QMAKE_LIBS_DYNLOAD	=
+ QMAKE_LIBS_X11		= -lXext -lX11 -lm
+ QMAKE_LIBS_X11SM	= -lSM -lICE

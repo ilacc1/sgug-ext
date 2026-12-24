@@ -1,0 +1,11 @@
+--- qtbase-everywhere-src-5.13.2.orig/src/network/kernel/qdnslookup_unix.cpp	2019-10-25 00:16:48.000000000 +0000
++++ qtbase-everywhere-src-5.13.2/src/network/kernel/qdnslookup_unix.cpp	2026-11-17 19:38:13.848241489 +0000
+@@ -50,7 +50,7 @@
+ #include <sys/types.h>
+ #include <netinet/in.h>
+ #include <arpa/nameser.h>
+-#if !defined(Q_OS_OPENBSD)
++#if !defined(Q_OS_OPENBSD) && !defined(__sgi)
+ #  include <arpa/nameser_compat.h>
+ #endif
+ #include <resolv.h>

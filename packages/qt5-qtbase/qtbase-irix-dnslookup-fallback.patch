@@ -1,0 +1,11 @@
+--- a/src/network/kernel/qdnslookup_unix.cpp
++++ b/src/network/kernel/qdnslookup_unix.cpp
+@@ -67,7 +67,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-#if QT_CONFIG(library)
++#if QT_CONFIG(library) && !defined(Q_OS_SGI)
+ 
+ #if defined(Q_OS_OPENBSD)
+ typedef struct __res_state* res_state;

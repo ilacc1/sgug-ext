@@ -1,0 +1,12 @@
+--- qtbase-everywhere-src-5.13.2.orig/src/platformsupport/platformsupport.pro
++++ qtbase-everywhere-src-5.13.2/src/platformsupport/platformsupport.pro
+@@ -11,7 +11,8 @@
+ qtConfig(freetype)|darwin|win32: \
+     SUBDIRS += fontdatabases
+ 
+-qtConfig(evdev)|qtConfig(tslib)|qtConfig(libinput)|qtConfig(integrityhid) {
++# IRIX has xkbcommon but no evdev/tslib/libinput; input/ is still needed for the xkbcommon support lib (Qt 5.13.2).
++qtConfig(evdev)|qtConfig(tslib)|qtConfig(libinput)|qtConfig(integrityhid)|qtConfig(xkbcommon) {
+     SUBDIRS += input
+     input.depends += devicediscovery
+ }

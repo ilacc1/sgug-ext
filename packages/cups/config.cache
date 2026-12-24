@@ -1,0 +1,145 @@
+# This file is a shell script that caches the results of configure
+# tests run on this system so they can be shared between configure
+# scripts and configure runs, see configure's option --config-cache.
+# It is not useful on other systems.  If it contains results you don't
+# want to keep, you may remove or edit it.
+#
+# config.status only pays attention to the cache file if you give it
+# the --recheck option to rerun configure.
+#
+# `ac_cv_env_foo' variables (set or unset) will be overridden when
+# loading this file, other *unset* `ac_cv_foo' will be assigned the
+# following values.
+
+ac_cv_build=${ac_cv_build=x86_64-pc-linux-gnu}
+ac_cv_c_compiler_gnu=${ac_cv_c_compiler_gnu=yes}
+ac_cv_c_long_long=${ac_cv_c_long_long=yes}
+ac_cv_cxx_compiler_gnu=${ac_cv_cxx_compiler_gnu=yes}
+ac_cv_env_CCC_set=
+ac_cv_env_CCC_value=
+ac_cv_env_CC_set=set
+ac_cv_env_CC_value=mips-sgi-irix6.5-gcc
+ac_cv_env_CFLAGS_set=
+ac_cv_env_CFLAGS_value=
+ac_cv_env_CPPFLAGS_set=
+ac_cv_env_CPPFLAGS_value=
+ac_cv_env_CPP_set=
+ac_cv_env_CPP_value=
+ac_cv_env_CXXFLAGS_set=
+ac_cv_env_CXXFLAGS_value=
+ac_cv_env_CXX_set=set
+ac_cv_env_CXX_value=mips-sgi-irix6.5-g++
+ac_cv_env_LDFLAGS_set=
+ac_cv_env_LDFLAGS_value=
+ac_cv_env_LIBS_set=
+ac_cv_env_LIBS_value=
+ac_cv_env_build_alias_set=
+ac_cv_env_build_alias_value=
+ac_cv_env_host_alias_set=set
+ac_cv_env_host_alias_value=mips-sgi-irix6.5
+ac_cv_env_target_alias_set=
+ac_cv_env_target_alias_value=
+ac_cv_func_arc4random=${ac_cv_func_arc4random=no}
+ac_cv_func_epoll_create=${ac_cv_func_epoll_create=no}
+ac_cv_func_geteuid=${ac_cv_func_geteuid=yes}
+ac_cv_func_getgrouplist=${ac_cv_func_getgrouplist=no}
+ac_cv_func_kqueue=${ac_cv_func_kqueue=no}
+ac_cv_func_lrand48=${ac_cv_func_lrand48=yes}
+ac_cv_func_poll=${ac_cv_func_poll=yes}
+ac_cv_func_posix_spawn=${ac_cv_func_posix_spawn=no}
+ac_cv_func_random=${ac_cv_func_random=yes}
+ac_cv_func_removefile=${ac_cv_func_removefile=no}
+ac_cv_func_setpgid=${ac_cv_func_setpgid=yes}
+ac_cv_func_sigaction=${ac_cv_func_sigaction=yes}
+ac_cv_func_sigset=${ac_cv_func_sigset=yes}
+ac_cv_func_snprintf=${ac_cv_func_snprintf=yes}
+ac_cv_func_statfs=${ac_cv_func_statfs=yes}
+ac_cv_func_statvfs=${ac_cv_func_statvfs=yes}
+ac_cv_func_strdup=${ac_cv_func_strdup=yes}
+ac_cv_func_strlcat=${ac_cv_func_strlcat=yes}
+ac_cv_func_strlcpy=${ac_cv_func_strlcpy=yes}
+ac_cv_func_strtoll=${ac_cv_func_strtoll=yes}
+ac_cv_func_vsnprintf=${ac_cv_func_vsnprintf=yes}
+ac_cv_func_vsyslog=${ac_cv_func_vsyslog=yes}
+ac_cv_func_wait3=${ac_cv_func_wait3=yes}
+ac_cv_func_waitpid=${ac_cv_func_waitpid=yes}
+ac_cv_header_crypt_h=${ac_cv_header_crypt_h=yes}
+ac_cv_header_dns_sd_h=${ac_cv_header_dns_sd_h=no}
+ac_cv_header_iconv_h=${ac_cv_header_iconv_h=yes}
+ac_cv_header_inttypes_h=${ac_cv_header_inttypes_h=yes}
+ac_cv_header_langinfo_h=${ac_cv_header_langinfo_h=yes}
+ac_cv_header_malloc_h=${ac_cv_header_malloc_h=yes}
+ac_cv_header_pthread_h=${ac_cv_header_pthread_h=yes}
+ac_cv_header_resolv_h=${ac_cv_header_resolv_h=yes}
+ac_cv_header_security_pam_appl_h=${ac_cv_header_security_pam_appl_h=yes}
+ac_cv_header_shadow_h=${ac_cv_header_shadow_h=yes}
+ac_cv_header_stdint_h=${ac_cv_header_stdint_h=yes}
+ac_cv_header_stdio_h=${ac_cv_header_stdio_h=yes}
+ac_cv_header_stdlib_h=${ac_cv_header_stdlib_h=yes}
+ac_cv_header_string_h=${ac_cv_header_string_h=yes}
+ac_cv_header_strings_h=${ac_cv_header_strings_h=yes}
+ac_cv_header_sys_ioctl_h=${ac_cv_header_sys_ioctl_h=yes}
+ac_cv_header_sys_mount_h=${ac_cv_header_sys_mount_h=yes}
+ac_cv_header_sys_param_h=${ac_cv_header_sys_param_h=yes}
+ac_cv_header_sys_sockio_h=${ac_cv_header_sys_sockio_h=yes}
+ac_cv_header_sys_stat_h=${ac_cv_header_sys_stat_h=yes}
+ac_cv_header_sys_statfs_h=${ac_cv_header_sys_statfs_h=yes}
+ac_cv_header_sys_statvfs_h=${ac_cv_header_sys_statvfs_h=yes}
+ac_cv_header_sys_types_h=${ac_cv_header_sys_types_h=yes}
+ac_cv_header_sys_ucred_h=${ac_cv_header_sys_ucred_h=no}
+ac_cv_header_sys_vfs_h=${ac_cv_header_sys_vfs_h=yes}
+ac_cv_header_unistd_h=${ac_cv_header_unistd_h=yes}
+ac_cv_header_zlib_h=${ac_cv_header_zlib_h=yes}
+ac_cv_host=${ac_cv_host=mips-sgi-irix6.5}
+ac_cv_lib_dl_dlopen=${ac_cv_lib_dl_dlopen=yes}
+ac_cv_lib_pam_pam_set_item=${ac_cv_lib_pam_pam_set_item=yes}
+ac_cv_lib_pam_pam_setcred=${ac_cv_lib_pam_pam_setcred=yes}
+ac_cv_lib_pam_pam_start=${ac_cv_lib_pam_pam_start=yes}
+ac_cv_lib_z_gzgets=${ac_cv_lib_z_gzgets=yes}
+ac_cv_lib_z_inflateCopy=${ac_cv_lib_z_inflateCopy=no}
+ac_cv_member_struct_sockaddr_sa_len=${ac_cv_member_struct_sockaddr_sa_len=no}
+ac_cv_objext=${ac_cv_objext=o}
+ac_cv_path_AR=${ac_cv_path_AR=/usr/bin/ar}
+ac_cv_path_CHMOD=${ac_cv_path_CHMOD=/usr/bin/chmod}
+ac_cv_path_CODE_SIGN=${ac_cv_path_CODE_SIGN=/usr/bin/true}
+ac_cv_path_GZIPPROG=${ac_cv_path_GZIPPROG=/usr/bin/gzip}
+ac_cv_path_LD=${ac_cv_path_LD=/usr/bin/ld}
+ac_cv_path_LN=${ac_cv_path_LN=/usr/bin/ln}
+ac_cv_path_MKDIR=${ac_cv_path_MKDIR=/usr/bin/mkdir}
+ac_cv_path_MV=${ac_cv_path_MV=/usr/bin/mv}
+ac_cv_path_RM=${ac_cv_path_RM=/usr/bin/rm}
+ac_cv_path_RMDIR=${ac_cv_path_RMDIR=/usr/bin/rmdir}
+ac_cv_path_SED=${ac_cv_path_SED=/usr/bin/sed}
+ac_cv_path_XDGOPEN=${ac_cv_path_XDGOPEN=/usr/bin/xdg-open}
+ac_cv_path_ac_pt_PKGCONFIG=${ac_cv_path_ac_pt_PKGCONFIG=/usr/bin/pkg-config}
+ac_cv_prog_AWK=${ac_cv_prog_AWK=gawk}
+ac_cv_prog_CC=${ac_cv_prog_CC=mips-sgi-irix6.5-gcc}
+ac_cv_prog_CPP=${ac_cv_prog_CPP='mips-sgi-irix6.5-gcc -E'}
+ac_cv_prog_CXX=${ac_cv_prog_CXX=mips-sgi-irix6.5-g++}
+ac_cv_prog_RANLIB=${ac_cv_prog_RANLIB=mips-sgi-irix6.5-ranlib}
+ac_cv_prog_cc_c11=${ac_cv_prog_cc_c11=}
+ac_cv_prog_cc_g=${ac_cv_prog_cc_g=yes}
+ac_cv_prog_cc_stdc=${ac_cv_prog_cc_stdc=}
+ac_cv_prog_cc_works=${ac_cv_prog_cc_works=yes}
+ac_cv_prog_cxx_cxx11=${ac_cv_prog_cxx_cxx11=}
+ac_cv_prog_cxx_g=${ac_cv_prog_cxx_g=yes}
+ac_cv_prog_cxx_stdcxx=${ac_cv_prog_cxx_stdcxx=}
+ac_cv_search___res_init=${ac_cv_search___res_init=no}
+ac_cv_search_abs=${ac_cv_search_abs='none required'}
+ac_cv_search_acl_init=${ac_cv_search_acl_init=no}
+ac_cv_search_crypt=${ac_cv_search_crypt='none required'}
+ac_cv_search_fmod=${ac_cv_search_fmod='none required'}
+ac_cv_search_getaddrinfo=${ac_cv_search_getaddrinfo='none required'}
+ac_cv_search_gethostbyaddr=${ac_cv_search_gethostbyaddr='none required'}
+ac_cv_search_getifaddrs=${ac_cv_search_getifaddrs=no}
+ac_cv_search_getnameinfo=${ac_cv_search_getnameinfo='none required'}
+ac_cv_search_getspent=${ac_cv_search_getspent='none required'}
+ac_cv_search_hstrerror=${ac_cv_search_hstrerror='none required'}
+ac_cv_search_iconv_open=${ac_cv_search_iconv_open='none required'}
+ac_cv_search_libiconv_open=${ac_cv_search_libiconv_open=no}
+ac_cv_search_res_9_init=${ac_cv_search_res_9_init=no}
+ac_cv_search_res_init=${ac_cv_search_res_init='none required'}
+ac_cv_search_rresvport_af=${ac_cv_search_rresvport_af='none required'}
+ac_cv_search_socket=${ac_cv_search_socket='none required'}
+ac_cv_sys_file_offset_bits=${ac_cv_sys_file_offset_bits=no}
+ac_cv_sys_largefile_CC=${ac_cv_sys_largefile_CC=no}

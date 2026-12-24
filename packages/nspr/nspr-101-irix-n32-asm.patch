@@ -1,0 +1,39 @@
+Description: Use the n32 ABI for IRIX assembler sources
+ NSPR 4.21.1 passes -mips2 to the assembler for GNU C on IRIX. The
+ toolchain defaults to n32, and -mips2 is rejected as incompatible with
+ the n32 ABI. Select MIPS III and -mabi=n32 when USE_N32 is set.
+Forwarded: not-needed
+
+Index: nspr-4.21.1/nspr/configure
+===================================================================
+--- nspr-4.21.1.orig/nspr/configure
++++ nspr-4.21.1/nspr/configure
+@@ -6931,7 +6931,11 @@ tools are selected during the Xcode/Deve
+         ;;
+     esac
+     if test "$GNU_CC"; then
+-                                                        	    AS='$(CC) -Wp,-P -x assembler-with-cpp -D_ASM -mips2 $(INCLUDES)'
++                                                        	    if test -n "$USE_N32"; then
++	    AS='$(CC) -Wp,-P -x assembler-with-cpp -D_ASM -mips3 -mabi=n32 $(INCLUDES)'
++	else
++	    AS='$(CC) -Wp,-P -x assembler-with-cpp -D_ASM -mips2 $(INCLUDES)'
++	fi
+ 	    CFLAGS="$CFLAGS -Wall -Wno-format"
+ 	    _OPTIMIZE_FLAGS="-O6"
+     else
+Index: nspr-4.21.1/nspr/configure.in
+===================================================================
+--- nspr-4.21.1.orig/nspr/configure.in
++++ nspr-4.21.1/nspr/configure.in
+@@ -1749,7 +1749,11 @@ tools are selected during the Xcode/Deve
+         dnl lines, which confuse IRIX native as.  Add -Wp,-P to the
+         dnl gcc command line, which passes -P to the preprocessor.
+         dnl
++	    if test -n "$USE_N32"; then
++	    AS='$(CC) -Wp,-P -x assembler-with-cpp -D_ASM -mips3 -mabi=n32 $(INCLUDES)'
++	else
+ 	    AS='$(CC) -Wp,-P -x assembler-with-cpp -D_ASM -mips2 $(INCLUDES)'
++	fi
+ 	    CFLAGS="$CFLAGS -Wall -Wno-format"
+ 	    _OPTIMIZE_FLAGS="-O6"
+     else

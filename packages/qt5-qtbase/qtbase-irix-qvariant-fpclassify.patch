@@ -1,0 +1,36 @@
+Index: qtbase-everywhere-src-5.13.2/src/corelib/kernel/qvariant.cpp
+===================================================================
+--- qtbase-everywhere-src-5.13.2.orig/src/corelib/kernel/qvariant.cpp
++++ qtbase-everywhere-src-5.13.2/src/corelib/kernel/qvariant.cpp
+@@ -3986,6 +3986,16 @@ static int integralCompare(uint promoted
+     return 0;
+ }
+ 
++#if defined(__sgi) && !defined(FP_NORMAL)
++// IRIX 6.5 libc has no fpclassify and no FP macros for Qt 5.13.2.
++// GCC 9 libstdc++ turns off C99 math, so std fpclassify is missing.
++// Use compiler builtins that need no libm symbol, values match GCC.
++#define FP_NAN 0
++#define FP_INFINITE 1
++#define FP_ZERO 2
++#define FP_SUBNORMAL 3
++#define FP_NORMAL 4
++#endif
+ static int numericCompare(const QVariant::Private *d1, const QVariant::Private *d2)
+ {
+     uint promotedType = numericTypePromotion(d1->type, d2->type);
+@@ -4002,8 +4012,14 @@ static int numericCompare(const QVariant
+         return 0;
+ 
+     // only do fuzzy comparisons for finite, non-zero numbers
++    // IRIX 6.5 lacks fpclassify in libc and libstdc++, use builtin for Qt 5.13.2 numericCompare.
++#if defined(__sgi)
++    int c1 = __builtin_fpclassify(FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, r1);
++    int c2 = __builtin_fpclassify(FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, r2);
++#else
+     int c1 = std::fpclassify(r1);
+     int c2 = std::fpclassify(r2);
++#endif
+     if ((c1 == FP_NORMAL || c1 == FP_SUBNORMAL) && (c2 == FP_NORMAL || c2 == FP_SUBNORMAL)) {
+         if (qFuzzyCompare(r1, r2))
+             return 0;

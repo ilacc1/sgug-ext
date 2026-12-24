@@ -1,0 +1,11 @@
+--- a/src/corelib/configure.json
++++ b/src/corelib/configure.json
+@@ -163,7 +163,7 @@
+             "test": {
+                 "main": [
+                     "dlclose(dlopen(0, 0));",
+-                    "dlsym(RTLD_DEFAULT, 0);",
++                    "dlsym(0, 0);",
+                     "dlerror();"
+                 ]
+             },

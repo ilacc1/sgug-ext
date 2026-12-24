@@ -1,0 +1,22 @@
+Description: Mark IRIX atomic assembly as abicalls for GNU as
+ The hand-written os_Irix.s atomic helpers are linked into the shared
+ NSPR library. GNU as does not infer abicalls for assembler input, so the
+ object is incompatible with the compiler-generated PIC objects. Emit
+ .abicalls when building with GCC.
+Forwarded: not-needed
+
+Index: nspr-4.21.1/nspr/pr/src/md/unix/os_Irix.s
+===================================================================
+--- nspr-4.21.1.orig/nspr/pr/src/md/unix/os_Irix.s
++++ nspr-4.21.1/nspr/pr/src/md/unix/os_Irix.s
+@@ -16,6 +16,10 @@
+ #include <sys/asm.h>
+ #include <sys/regdef.h>
+ 
++#if defined(__GNUC__)
++.abicalls
++#endif
++
+ LEAF(PR_StackPush)
+ 
+ retry_push:

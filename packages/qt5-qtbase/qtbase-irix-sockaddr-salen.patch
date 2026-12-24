@@ -1,0 +1,16 @@
+--- qtbase-everywhere-src-5.13.2.orig/src/network/socket/qnativesocketengine_p.h	2026-11-18 10:08:44.492134930 +0000
++++ qtbase-everywhere-src-5.13.2/src/network/socket/qnativesocketengine_p.h	2026-11-18 10:09:01.818454907 +0000
+@@ -108,8 +108,13 @@
+ 
+ namespace {
+ namespace SetSALen {
++#if defined(__sgi)
++    // IRIX 6.5 sockaddr has no sa_len member; the sa_len macro names a field that exists only under _HAVE_SA_LEN.
++    // Fall through to the no-op fallback below, as on Linux.
++#else
+     template <typename T> void set(T *sa, typename std::enable_if<(&T::sa_len, true), QT_SOCKLEN_T>::type len)
+     { sa->sa_len = len; }
++#endif
+     template <typename T> void set(T *sin6, typename std::enable_if<(&T::sin6_len, true), QT_SOCKLEN_T>::type len)
+     { sin6->sin6_len = len; }
+     template <typename T> void set(T *, ...) {}

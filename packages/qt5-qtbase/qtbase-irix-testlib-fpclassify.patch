@@ -1,0 +1,67 @@
+--- qtbase-everywhere-src-5.13.2.orig/src/testlib/qtestcase.cpp
++++ qtbase-everywhere-src-5.13.2/src/testlib/qtestcase.cpp
+@@ -60,6 +60,21 @@
+ #include <QtCore/qthread.h>
+ #include <QtCore/qwaitcondition.h>
+ #include <QtCore/qmutex.h>
++#if defined(__sgi) && !defined(FP_NORMAL)
++// IRIX 6.5 libc has no fpclassify and no FP macros for Qt 5.13.2.
++// GCC 9 libstdc++ turns off C99 math, so std fpclassify is missing.
++// Use compiler builtins that need no libm symbol, values match GCC.
++#define FP_NAN 0
++#define FP_INFINITE 1
++#define FP_ZERO 2
++#define FP_SUBNORMAL 3
++#define FP_NORMAL 4
++#if defined(__sgi)
++#define QTEST_FPC_CLASSIFY(t) __builtin_fpclassify(FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, t)
++#else
++#define QTEST_FPC_CLASSIFY(t) std::fpclassify(t)
++#endif
++#endif
+ 
+ #include <QtCore/qtestsupport_core.h>
+ 
+@@ -2536,8 +2551,16 @@
+                     const char *file, int line)
+ {
+     bool equal = false;
++#if defined(__sgi)
++    int cl1 = __builtin_fpclassify(FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, t1);
++#else
+     int cl1 = std::fpclassify(t1);
++#endif
++#if defined(__sgi)
++    int cl2 = __builtin_fpclassify(FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, t2);
++#else
+     int cl2 = std::fpclassify(t2);
++#endif
+     if (cl1 == FP_INFINITE)
+         equal = ((t1 < 0) == (t2 < 0)) && cl2 == FP_INFINITE;
+     else if (cl1 == FP_NAN)
+@@ -2555,8 +2578,16 @@
+                     const char *file, int line)
+ {
+     bool equal = false;
++#if defined(__sgi)
++    int cl1 = __builtin_fpclassify(FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, t1);
++#else
+     int cl1 = std::fpclassify(t1);
++#endif
++#if defined(__sgi)
++    int cl2 = __builtin_fpclassify(FP_NAN, FP_INFINITE, FP_NORMAL, FP_SUBNORMAL, FP_ZERO, t2);
++#else
+     int cl2 = std::fpclassify(t2);
++#endif
+     if (cl1 == FP_INFINITE)
+         equal = ((t1 < 0) == (t2 < 0)) && cl2 == FP_INFINITE;
+     else if (cl1 == FP_NAN)
+@@ -2633,7 +2664,7 @@
+ template <> Q_TESTLIB_EXPORT char *QTest::toString<TYPE>(const TYPE &t) \
+ { \
+     char *msg = new char[128]; \
+-    switch (std::fpclassify(t)) { \
++    switch (QTEST_FPC_CLASSIFY(t)) { \
+     case FP_INFINITE: \
+         qstrncpy(msg, (t < 0 ? "-inf" : "inf"), 128); \
+         break; \

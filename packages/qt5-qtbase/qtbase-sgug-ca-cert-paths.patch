@@ -1,0 +1,27 @@
+Qt 5.13.2: Fedora roots live under the sgug prefix on IRIX; Qt must find them for TLS.
+
+diff --git a/src/network/ssl/qsslsocket.cpp b/src/network/ssl/qsslsocket.cpp
+--- a/src/network/ssl/qsslsocket.cpp
++++ b/src/network/ssl/qsslsocket.cpp
+@@ -2859,12 +2859,13 @@
+ QList<QByteArray> QSslSocketPrivate::unixRootCertDirectories()
+ {
+     return QList<QByteArray>() <<  "/etc/ssl/certs/" // (K)ubuntu, OpenSUSE, Mandriva ...
+                                << "/usr/lib/ssl/certs/" // Gentoo, Mandrake
+                                << "/usr/share/ssl/" // Centos, Redhat, SuSE
++                               << "/usr/sgug/etc/pki/tls/certs/" // sgug-rse
+                                << "/usr/local/ssl/" // Normal OpenSSL Tarball
+                                << "/var/ssl/certs/" // AIX
+                                << "/usr/local/ssl/certs/" // Solaris
+                                << "/etc/openssl/certs/" // BlackBerry
+                                << "/opt/openssl/certs/" // HP-UX
+                                << "/etc/ssl/"; // OpenBSD
+ }
+diff --git a/src/network/ssl/qsslsocket_openssl.cpp b/src/network/ssl/qsslsocket_openssl.cpp
+--- a/src/network/ssl/qsslsocket_openssl.cpp
++++ b/src/network/ssl/qsslsocket_openssl.cpp
+@@ -837,3 +837,4 @@
+         systemCerts.append(QSslCertificate::fromPath(QLatin1String("/etc/pki/tls/certs/ca-bundle.crt"), QSsl::Pem)); // Fedora, Mandriva
++        systemCerts.append(QSslCertificate::fromPath(QLatin1String("/usr/sgug/etc/pki/tls/certs/ca-bundle.crt"), QSsl::Pem)); // sgug-rse
+         systemCerts.append(QSslCertificate::fromPath(QLatin1String("/usr/local/share/certs/ca-root-nss.crt"), QSsl::Pem)); // FreeBSD's ca_root_nss
+ # endif

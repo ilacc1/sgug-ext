@@ -1,0 +1,40 @@
+Description: Link IRIX shared libraries with GNU ld
+ The IRIX shared-library rule passes -rdata_shared, which is accepted by
+ the native IRIX linker but rejected by GNU ld. Use the portable shared
+ link flags when GNU C is selected.
+Forwarded: not-needed
+
+Index: nspr-4.21.1/nspr/configure
+===================================================================
+--- nspr-4.21.1.orig/nspr/configure
++++ nspr-4.21.1/nspr/configure
+@@ -6903,7 +6903,11 @@ tools are selected during the Xcode/Deve
+ 
+     PR_MD_CSRCS=irix.c
+     PR_MD_ASFILES=os_Irix.s
+-    MKSHLIB='$(LD) $(DSO_LDOPTS) -rdata_shared -shared -soname $(notdir $@) -o $@'
++    if test "$GNU_CC"; then
++        MKSHLIB='$(LD) $(DSO_LDOPTS) -shared -soname $(notdir $@) -o $@'
++    else
++        MKSHLIB='$(LD) $(DSO_LDOPTS) -rdata_shared -shared -soname $(notdir $@) -o $@'
++    fi
+     STRIP="$STRIP -f"
+     RESOLVE_LINK_SYMBOLS=1
+     if test -n "$USE_64"; then
+Index: nspr-4.21.1/nspr/configure.in
+===================================================================
+--- nspr-4.21.1.orig/nspr/configure.in
++++ nspr-4.21.1/nspr/configure.in
+@@ -1716,7 +1716,11 @@ tools are selected during the Xcode/Deve
+     AC_DEFINE(HAVE_FCNTL_FILE_LOCKING)
+     PR_MD_CSRCS=irix.c
+     PR_MD_ASFILES=os_Irix.s
+-    MKSHLIB='$(LD) $(DSO_LDOPTS) -rdata_shared -shared -soname $(notdir $@) -o $@'
++    if test "$GNU_CC"; then
++        MKSHLIB='$(LD) $(DSO_LDOPTS) -shared -soname $(notdir $@) -o $@'
++    else
++        MKSHLIB='$(LD) $(DSO_LDOPTS) -rdata_shared -shared -soname $(notdir $@) -o $@'
++    fi
+     STRIP="$STRIP -f"
+     RESOLVE_LINK_SYMBOLS=1
+     if test -n "$USE_64"; then

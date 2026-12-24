@@ -1,0 +1,50 @@
+Use Google instead of the discontinued IxQuick as the default search engine,
+home page and seeded bookmark.
+
+diff --git a/Browser/Settings.cpp b/Browser/Settings.cpp
+--- a/Browser/Settings.cpp
++++ b/Browser/Settings.cpp
+@@ -102,7 +102,7 @@
+     m_settings.setValue(QStringLiteral("AdBlockPlusConfig"), QStringLiteral("adblock_plus.json"));
+     m_settings.setValue(QStringLiteral("AdBlockPlusDataDir"), QStringLiteral("AdBlockPlus"));
+ 
+-    m_settings.setValue(QStringLiteral("HomePage"), QStringLiteral("https://www.ixquick.com/"));
++    m_settings.setValue(QStringLiteral("HomePage"), QStringLiteral("https://www.google.com/"));
+     m_settings.setValue(QStringLiteral("StartupMode"), QVariant::fromValue(StartupMode::LoadHomePage));
+     m_settings.setValue(QStringLiteral("NewTabsLoadHomePage"), true);
+     m_settings.setValue(QStringLiteral("DownloadDir"), QDir::homePath() + QDir::separator() + "Downloads");
+diff --git a/Browser/search_engines.json b/Browser/search_engines.json
+--- a/Browser/search_engines.json
++++ b/Browser/search_engines.json
+@@ -1,17 +1,13 @@
+ {
+-    "Default": "IxQuick",
++    "Default": "Google",
+     "Engines": [
+         {
+             "Name": "Google",
+             "Query": "https://www.google.com/search?q=%s"
+         },
+         {
+             "Name": "DuckDuckGo",
+             "Query": "https://duckduckgo.com/?q=%s"
+-        },
+-        {
+-            "Name": "IxQuick",
+-            "Query": "https://www.ixquick.com/do/dsearch?query=%s&cat=web&pl=opensearch&language=english"
+-        }
++        }
+     ]
+ }
+diff --git a/Browser/Bookmarks/BookmarkManager.cpp b/Browser/Bookmarks/BookmarkManager.cpp
+--- a/Browser/Bookmarks/BookmarkManager.cpp
++++ b/Browser/Bookmarks/BookmarkManager.cpp
+@@ -584,7 +584,7 @@
+     BookmarkNode *bookmarkBar = addFolder("Bookmarks Bar", m_rootNode.get());
+ 
+     // Insert bookmark for search engine
+-    appendBookmark(QLatin1String("Search Engine"), QLatin1String("https://www.ixquick.com"), bookmarkBar);
++    appendBookmark(QLatin1String("Search Engine"), QLatin1String("https://www.google.com"), bookmarkBar);
+ }
+ 
+ void BookmarkManager::load()

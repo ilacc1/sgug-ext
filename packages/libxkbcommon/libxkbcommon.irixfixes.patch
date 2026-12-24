@@ -1,0 +1,129 @@
+Index: libxkbcommon-0.9.1/meson.build
+===================================================================
+--- libxkbcommon-0.9.1.orig/meson.build
++++ libxkbcommon-0.9.1/meson.build
+@@ -128,6 +128,9 @@ yacc_gen = generator(
+     arguments: ['@INPUT@', '--defines=@OUTPUT1@', '--output=@OUTPUT0@', '-p _xkbcommon_'],
+ )
+ libxkbcommon_sources = [
++    # IRIX 6.5 libc has no asprintf or strndup. Build compat-c.c into the
++    # library so Qt configure can link against the installed library.
++    'src/compat-c.c',
+     'src/compose/parser.c',
+     'src/compose/parser.h',
+     'src/compose/paths.c',
+@@ -223,6 +226,9 @@ You can disable X11 support with -Denabl
+     endif
+ 
+     libxkbcommon_x11_sources = [
++        # IRIX 6.5 libc has no strndup, used in x11/util.c. Keep x11 library
++        # self contained as well.
++        'src/compat-c.c',
+         'src/x11/keymap.c',
+         'src/x11/state.c',
+         'src/x11/util.c',
+@@ -280,6 +286,10 @@ endif
+ 
+ 
+ # Tests
++# IRIX 6.5 has no spawn.h, skip tests there.
++if not cc.has_header('spawn.h')
++    subdir_done()
++endif
+ test_env = environment()
+ test_env.set('XKB_LOG_LEVEL', 'debug')
+ test_env.set('XKB_LOG_VERBOSITY', '10')
+@@ -395,7 +405,10 @@ if get_option('enable-x11')
+     )
+     # test/x11comp is meant to be run, but it is (temporarily?) disabled.
+     # See: https://github.com/xkbcommon/libxkbcommon/issues/30
+-    executable('test-x11comp', 'test/x11comp.c', dependencies: x11_test_dep)
++    # IRIX 6.5 has no spawn.h, skip test-x11comp there.
++    if cc.has_header('spawn.h')
++        executable('test-x11comp', 'test/x11comp.c', dependencies: x11_test_dep)
++    endif
+ endif
+ 
+ 
+@@ -405,9 +418,12 @@ executable('fuzz-compose', 'fuzz/compose
+ 
+ 
+ # Demo programs.
+-executable('rmlvo-to-kccgst', 'test/rmlvo-to-kccgst.c', dependencies: test_dep)
+-executable('rmlvo-to-keymap', 'test/rmlvo-to-keymap.c', dependencies: test_dep)
+-executable('print-compiled-keymap', 'test/print-compiled-keymap.c', dependencies: test_dep)
++# IRIX 6.5 getopt.h has no getopt_long, skip demo programs there.
++if cc.has_function('getopt_long', prefix : '#include <getopt.h>')
++    executable('rmlvo-to-kccgst', 'test/rmlvo-to-kccgst.c', dependencies: test_dep)
++    executable('rmlvo-to-keymap', 'test/rmlvo-to-keymap.c', dependencies: test_dep)
++    executable('print-compiled-keymap', 'test/print-compiled-keymap.c', dependencies: test_dep)
++endif
+ if cc.has_header('linux/input.h')
+     executable('interactive-evdev', 'test/interactive-evdev.c', dependencies: test_dep)
+ endif
+Index: libxkbcommon-0.9.1/src/compat-c.c
+===================================================================
+--- /dev/null
++++ libxkbcommon-0.9.1/src/compat-c.c
+@@ -0,0 +1,61 @@
++/* IRIX 6.5 libc lacks asprintf, vasprintf, strndup. Provide local versions
++ * so libxkbcommon is self contained. Qt configure links against the
++ * installed library and fails with undefined reference to asprintf when
++ * built with -Db_lundef=false. Only built on SGI IRIX.
++ * Applies to libxkbcommon 0.9.1.
++ */
++#ifdef __sgi
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++int vasprintf(char **ret, const char *fmt, va_list ap);
++int asprintf(char **ret, const char *fmt, ...);
++char *strndup(const char *s, size_t n);
++int vasprintf(char **ret, const char *fmt, va_list ap)
++{
++    va_list aq;
++    int len;
++    char *buf;
++    va_copy(aq, ap);
++    len = vsnprintf(0, 0, fmt, aq);
++    va_end(aq);
++    if (len < 0)
++        return -1;
++    buf = malloc(len + 1);
++    if (buf == 0)
++        return -1;
++    len = vsnprintf(buf, len + 1, fmt, ap);
++    if (len < 0) {
++        free(buf);
++        return -1;
++    }
++    *ret = buf;
++    return len;
++}
++int asprintf(char **ret, const char *fmt, ...)
++{
++    va_list ap;
++    int len;
++    va_start(ap, fmt);
++    len = vasprintf(ret, fmt, ap);
++    va_end(ap);
++    return len;
++}
++char *strndup(const char *s, size_t n)
++{
++    size_t len = 0;
++    char *copy;
++    while (len < n) {
++        if (s[len] == 0)
++            break;
++        len = len + 1;
++    }
++    copy = malloc(len + 1);
++    if (copy == 0)
++        return 0;
++    memcpy(copy, s, len);
++    copy[len] = 0;
++    return copy;
++}
++#endif

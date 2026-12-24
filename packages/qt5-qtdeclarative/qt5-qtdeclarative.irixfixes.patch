@@ -1,0 +1,170 @@
+--- a/src/qml/jsruntime/qv4global_p.h
++++ b/src/qml/jsruntime/qv4global_p.h
+@@ -81,6 +81,26 @@
+ 
+ inline double trunc(double d) { return d > 0 ? floor(d) : ceil(d); }
+ #endif
++#if defined(__sgi) && !defined(SGUG_IRIX_STD_MATH_FIX)
++#define SGUG_IRIX_STD_MATH_FIX
++// IRIX 6.5 GCC 9 has no std isnan etc in cmath (Qt 5.13.2).
++// libstdc++ turns off C99 math as IRIX lacks isinf.
++// Builtins need no libm symbols.
++namespace std {
++inline bool isnan(float f) { return __builtin_isnan(f); }
++inline bool isnan(double d) { return __builtin_isnan(d); }
++inline bool isnan(long double d) { return __builtin_isnan(d); }
++inline bool isinf(float f) { return __builtin_isinf(f); }
++inline bool isinf(double d) { return __builtin_isinf(d); }
++inline bool isinf(long double d) { return __builtin_isinf(d); }
++inline bool isfinite(float f) { return __builtin_isfinite(f); }
++inline bool isfinite(double d) { return __builtin_isfinite(d); }
++inline bool isfinite(long double d) { return __builtin_isfinite(d); }
++inline bool signbit(float f) { return __builtin_signbit(f); }
++inline bool signbit(double d) { return __builtin_signbit(d); }
++inline bool signbit(long double d) { return __builtin_signbit(d); }
++} // namespace std
++#endif
+ 
+ // Decide whether to enable or disable the JIT
+ 
+--- a/src/3rdparty/masm/wtf/MathExtras.h
++++ b/src/3rdparty/masm/wtf/MathExtras.h
+@@ -120,6 +120,26 @@
+ } // namespace std
+ 
+ #endif
++#if defined(__sgi) && !defined(SGUG_IRIX_STD_MATH_FIX)
++#define SGUG_IRIX_STD_MATH_FIX
++// IRIX 6.5 GCC 9 has no std isnan etc in cmath (Qt 5.13.2).
++// libstdc++ turns off C99 math as IRIX lacks isinf.
++// Builtins need no libm symbols.
++namespace std {
++inline bool isnan(float f) { return __builtin_isnan(f); }
++inline bool isnan(double d) { return __builtin_isnan(d); }
++inline bool isnan(long double d) { return __builtin_isnan(d); }
++inline bool isinf(float f) { return __builtin_isinf(f); }
++inline bool isinf(double d) { return __builtin_isinf(d); }
++inline bool isinf(long double d) { return __builtin_isinf(d); }
++inline bool isfinite(float f) { return __builtin_isfinite(f); }
++inline bool isfinite(double d) { return __builtin_isfinite(d); }
++inline bool isfinite(long double d) { return __builtin_isfinite(d); }
++inline bool signbit(float f) { return __builtin_signbit(f); }
++inline bool signbit(double d) { return __builtin_signbit(d); }
++inline bool signbit(long double d) { return __builtin_signbit(d); }
++} // namespace std
++#endif
+ 
+ #if COMPILER(MSVC)
+ 
+--- a/src/3rdparty/masm/wtf/OSAllocatorPosix.cpp
++++ b/src/3rdparty/masm/wtf/OSAllocatorPosix.cpp
+@@ -37,6 +37,10 @@
+ #include <wtf/Assertions.h>
+ #include <wtf/UnusedParam.h>
+ 
++#if defined(__sgi)
++#include <fcntl.h>
++#endif
++
+ #if OS(LINUX)
+ #include <sys/syscall.h>
+ #ifndef MFD_CLOEXEC
+@@ -148,7 +152,11 @@
+     if (executable)
+         protection |= PROT_EXEC;
+ 
++#if defined(__sgi)
++    int flags = MAP_PRIVATE;
++#else
+     int flags = MAP_PRIVATE | MAP_ANON;
++#endif
+ #if PLATFORM(IOS)
+     if (executable)
+         flags |= MAP_JIT;
+@@ -160,6 +168,11 @@
+     int fd = memfdForUsage(bytes, usage);
+     if (fd != -1)
+         flags &= ~MAP_ANON;
++#elif defined(__sgi)
++    UNUSED_PARAM(usage);
++    int fd = open("/dev/zero", O_RDWR);
++    if (fd == -1)
++        CRASH();
+ #else
+     UNUSED_PARAM(usage);
+     int fd = -1;
+@@ -200,11 +213,16 @@
+         // mprotect results in multiple references to the code region.  This
+         // breaks the madvise based mechanism we use to return physical memory
+         // to the OS.
++#if defined(__sgi)
++        mmap(result, pageSize(), PROT_NONE, MAP_FIXED | MAP_PRIVATE, fd, 0);
++        mmap(static_cast<char*>(result) + bytes - pageSize(), pageSize(), PROT_NONE, MAP_FIXED | MAP_PRIVATE, fd, 0);
++#else
+         mmap(result, pageSize(), PROT_NONE, MAP_FIXED | MAP_PRIVATE | MAP_ANON, fd, 0);
+         mmap(static_cast<char*>(result) + bytes - pageSize(), pageSize(), PROT_NONE, MAP_FIXED | MAP_PRIVATE | MAP_ANON, fd, 0);
++#endif
+     }
+ 
+-#if OS(LINUX)
++#if OS(LINUX) || defined(__sgi)
+     if (fd != -1)
+         close(fd);
+ #endif
+@@ -274,16 +292,31 @@
+ 
+ bool OSAllocator::canAllocateExecutableMemory()
+ {
++#if defined(__sgi)
++    int flags = MAP_PRIVATE;
++    int fd = open("/dev/zero", O_RDWR);
++    if (fd == -1)
++        return false;
++#else
+     int flags = MAP_PRIVATE | MAP_ANON;
++    int fd = -1;
++#endif
+ #if PLATFORM(IOS)
+     if (executable)
+         flags |= MAP_JIT;
+ #endif
+     const auto size = pageSize();
+-    void *testPage = mmap(nullptr, size, PROT_READ | PROT_WRITE | PROT_EXEC, flags, /*fd*/-1, /*offset*/0);
+-    if (testPage == MAP_FAILED)
++    void *testPage = mmap(nullptr, size, PROT_READ | PROT_WRITE | PROT_EXEC, flags, fd, /*offset*/0);
++    if (testPage == MAP_FAILED) {
++#if defined(__sgi)
++        close(fd);
++#endif
+         return false;
++    }
+     munmap(testPage, size);
++#if defined(__sgi)
++    close(fd);
++#endif
+     return true;
+ }
+ 
+--- a/tools/qmltestrunner/qmltestrunner.pro
++++ b/tools/qmltestrunner/qmltestrunner.pro
+@@ -1,6 +1,7 @@
+ SOURCES += main.cpp
+ 
+-QT += qml qmltest
++# qmltestrunner uses QQuick classes through QtQuickTest; link quick explicitly (Qt 5.13.2).
++QT += qml qmltest quick
+ CONFIG += no_import_scan
+ 
+ QMAKE_TARGET_DESCRIPTION = QML Test Runner
+--- a/examples/qmltest/qmltest/qmltest.pro
++++ b/examples/qmltest/qmltest/qmltest.pro
+@@ -14,7 +14,8 @@
+ # This code exists solely for the purpose of building this example
+ # inside the examples/ hierarchy.
+ 
+-QT += qml qmltest
++# The example links QQuick symbols through QtQuickTest; list quick explicitly (Qt 5.13.2).
++QT += qml qmltest quick
+ 
+ macx: CONFIG -= app_bundle
+ 

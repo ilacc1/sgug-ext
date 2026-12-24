@@ -1,0 +1,53 @@
+Index: woff2-1.0.2/src/transform.cc
+===================================================================
+--- woff2-1.0.2.orig/src/transform.cc
++++ woff2-1.0.2/src/transform.cc
+@@ -8,7 +8,8 @@
+ 
+ #include "./transform.h"
+ 
+-#include <complex>  // for std::abs
++// #include <complex> for abs: IRIX cmath lacks C99, use cstdlib, woff2 1.0.2
++#include <cstdlib> // IRIX avoids cmath C99 trouble, woff2 1.0.2
+ 
+ #include "./buffer.h"
+ #include "./font.h"
+Index: woff2-1.0.2/src/woff2_dec.cc
+===================================================================
+--- woff2-1.0.2.orig/src/woff2_dec.cc
++++ woff2-1.0.2/src/woff2_dec.cc
+@@ -10,7 +10,8 @@
+ 
+ #include <stdlib.h>
+ #include <algorithm>
+-#include <complex>
++// #include <complex>: IRIX cmath lacks C99, use cstdlib, woff2 1.0.2
++#include <cstdlib> // IRIX avoids cmath C99 trouble, woff2 1.0.2
+ #include <cstring>
+ #include <limits>
+ #include <string>
+@@ -27,6 +28,10 @@
+ #include "./table_tags.h"
+ #include "./variable_length.h"
+ #include "./woff2_common.h"
++// IRIX lacks PRIu64, woff2 1.0.2 debug print needs it
++#ifndef PRIu64
++#define PRIu64 "llu"
++#endif
+ 
+ namespace woff2 {
+ 
+Index: woff2-1.0.2/src/woff2_enc.cc
+===================================================================
+--- woff2-1.0.2.orig/src/woff2_enc.cc
++++ woff2-1.0.2/src/woff2_enc.cc
+@@ -9,7 +9,8 @@
+ #include <woff2/encode.h>
+ 
+ #include <stdlib.h>
+-#include <complex>
++// #include <complex>: IRIX cmath lacks C99, use cstdlib, woff2 1.0.2
++#include <cstdlib> // IRIX avoids cmath C99 trouble, woff2 1.0.2
+ #include <cstring>
+ #include <limits>
+ #include <string>

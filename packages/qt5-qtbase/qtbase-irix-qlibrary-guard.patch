@@ -1,0 +1,24 @@
+--- qtbase-everywhere-src-5.13.2.orig/src/network/ssl/qsslsocket_openssl11.cpp
++++ qtbase-everywhere-src-5.13.2/src/network/ssl/qsslsocket_openssl11.cpp
+@@ -67,7 +67,9 @@
+ #include <QtCore/qdiriterator.h>
+ #include <QtCore/qfile.h>
+ #include <QtCore/qmutex.h>
++#if QT_CONFIG(library)
+ #include <QtCore/qlibrary.h>
++#endif
+ 
+ QT_BEGIN_NAMESPACE
+ 
+--- qtbase-everywhere-src-5.13.2.orig/src/network/ssl/qsslsocket_opensslpre11.cpp
++++ qtbase-everywhere-src-5.13.2/src/network/ssl/qsslsocket_opensslpre11.cpp
+@@ -67,7 +67,9 @@
+ #include <QtCore/qthread.h>
+ #include <QtCore/qfile.h>
+ #include <QtCore/qmutex.h>
++#if QT_CONFIG(library)
+ #include <QtCore/qlibrary.h>
++#endif
+ 
+ QT_BEGIN_NAMESPACE
+ 

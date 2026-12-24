@@ -1,0 +1,66 @@
+Description: Wire up the IRIX interval timer and time-of-day fallback
+ IRIX defines _MD_IrixIntervalInit, but _irix.h never maps
+ _MD_INTERVAL_INIT to it, leaving an unresolved timer symbol. The fallback
+ path in irix.c also calls _PR_UNIX_GetInterval and _PR_UNIX_TicksPerSecond,
+ which are only compiled when _MD_INTERVAL_USE_GTOD is set. Use PR_Now()
+ for the time-of-day fallback and wire the initializer into the common
+ interval code.
+Forwarded: not-needed
+
+Index: nspr-4.21.1/nspr/pr/include/md/_irix.h
+===================================================================
+--- nspr-4.21.1.orig/nspr/pr/include/md/_irix.h
++++ nspr-4.21.1/nspr/pr/include/md/_irix.h
+@@ -72,6 +72,9 @@ NSPR_API(PRIntervalTime) _MD_IrixGetInte
+ NSPR_API(PRIntervalTime) _MD_IrixIntervalPerSec(void);
+ #define _MD_INTERVAL_PER_SEC _MD_IrixIntervalPerSec
+ 
++NSPR_API(void) _MD_IrixIntervalInit(void);
++#define _MD_INTERVAL_INIT _MD_IrixIntervalInit
++
+ /* GC operations */
+ NSPR_API(void *) _MD_GetSP(PRThread *thread);
+ #define    _MD_GET_SP _MD_GetSP
+Index: nspr-4.21.1/nspr/pr/src/md/unix/irix.c
+===================================================================
+--- nspr-4.21.1.orig/nspr/pr/src/md/unix/irix.c
++++ nspr-4.21.1/nspr/pr/src/md/unix/irix.c
+@@ -24,8 +24,6 @@
+ #include <task.h>
+ #include <dlfcn.h>
+ 
+-static void _MD_IrixIntervalInit(void);
+-
+ #if defined(_PR_PTHREADS)
+ /*
+  * for compatibility with classic nspr
+@@ -1534,10 +1532,7 @@ static PRUint32 pr_clock_granularity = 1
+ static PRUint32 pr_previous = 0, pr_residual = 0;
+ static PRUint32 pr_ticks_per_second = 0;
+ 
+-extern PRIntervalTime _PR_UNIX_GetInterval(void);
+-extern PRIntervalTime _PR_UNIX_TicksPerSecond(void);
+-
+-static void _MD_IrixIntervalInit(void)
++NSPR_API(void) _MD_IrixIntervalInit(void)
+ {
+     /*
+      * As much as I would like, the service available through this
+@@ -1600,7 +1595,7 @@ static void _MD_IrixIntervalInit(void)
+     }
+     else
+     {
+-        pr_ticks_per_second = _PR_UNIX_TicksPerSecond();
++        pr_ticks_per_second = 1000;
+     }
+ }  /* _MD_IrixIntervalInit */
+ 
+@@ -1640,7 +1635,7 @@ PRIntervalTime _MD_IrixGetInterval(void)
+          * right answer since this clock can get set back, tick at odd
+          * rates, and it's expensive to acqurie.
+          */
+-        pr_ticks = _PR_UNIX_GetInterval();
++        pr_ticks = (PRIntervalTime)(PR_Now() / PR_USEC_PER_MSEC);
+     }
+     return pr_ticks;
+ }  /* _MD_IrixGetInterval */

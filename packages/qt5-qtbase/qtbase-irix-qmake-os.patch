@@ -1,0 +1,12 @@
+--- qtbase-everywhere-src-5.13.2.orig/mkspecs/features/qt_functions.prf
++++ qtbase-everywhere-src-5.13.2/mkspecs/features/qt_functions.prf
+@@ -193,6 +193,9 @@
+             deppath.name = PATH
+         } else:contains(QMAKE_HOST.os, Linux|FreeBSD|OpenBSD|NetBSD|DragonFly|SunOS|HP-UX|QNX|GNU) {
+             deppath.name = LD_LIBRARY_PATH
++        } else:equals(QMAKE_HOST.os, IRIX64) {
++            # IRIX n32 runtime path; this port builds n32 only
++            deppath.name = LD_LIBRARYN32_PATH
+         } else:contains(QMAKE_HOST.os, Haiku) {
+             deppath.name = LIBRARY_PATH
+         } else:equals(QMAKE_HOST.os, Darwin) {

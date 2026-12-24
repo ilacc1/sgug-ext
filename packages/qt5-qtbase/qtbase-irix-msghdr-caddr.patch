@@ -1,0 +1,69 @@
+--- qtbase-everywhere-src-5.13.2.orig/src/network/socket/qnativesocketengine_unix.cpp
++++ qtbase-everywhere-src-5.13.2/src/network/socket/qnativesocketengine_unix.cpp
+@@ -913,8 +913,14 @@
+             continue;
+ 
+         // was the result truncated?
++#if defined(__sgi)
++        // IRIX msghdr has no msg_flags; a short peek means the datagram fit.
++        if (recvResult < ssize_t(msg.msg_iovlen * sizeof(udpMessagePeekBuffer)))
++            break;
++#else
+         if ((msg.msg_flags & MSG_TRUNC) == 0)
+             break;
++#endif
+ 
+         // grow by 16 times
+         msg.msg_iovlen *= 16;
+@@ -961,12 +967,20 @@
+     msg.msg_iov = &vec;
+     msg.msg_iovlen = 1;
+     if (options & QAbstractSocketEngine::WantDatagramSender) {
++#if defined(__sgi)
++        msg.msg_name = reinterpret_cast<caddr_t>(&aa);
++#else
+         msg.msg_name = &aa;
++#endif
+         msg.msg_namelen = sizeof(aa);
+     }
+     if (options & (QAbstractSocketEngine::WantDatagramHopLimit | QAbstractSocketEngine::WantDatagramDestination
+                    | QAbstractSocketEngine::WantStreamNumber)) {
++#if defined(__sgi)
++        msg.msg_control = reinterpret_cast<caddr_t>(cbuf);
++#else
+         msg.msg_control = cbuf;
++#endif
+         msg.msg_controllen = sizeof(cbuf);
+     }
+ 
+@@ -996,7 +1010,11 @@
+         Q_ASSERT(header);
+         qt_socket_getPortAndAddress(&aa, &header->senderPort, &header->senderAddress);
+         header->destinationPort = localPort;
++#if defined(__sgi)
++        header->endOfRecord = false; // IRIX msghdr has no msg_flags
++#else
+         header->endOfRecord = (msg.msg_flags & MSG_EOR) != 0;
++#endif
+ 
+         // parse the ancillary data
+         struct cmsghdr *cmsgptr;
+@@ -1088,10 +1106,18 @@
+     vec.iov_len = len;
+     msg.msg_iov = &vec;
+     msg.msg_iovlen = 1;
++#if defined(__sgi)
++    msg.msg_control = reinterpret_cast<caddr_t>(cbuf);
++#else
+     msg.msg_control = &cbuf;
++#endif
+ 
+     if (header.destinationPort != 0) {
++#if defined(__sgi)
++    msg.msg_name = reinterpret_cast<caddr_t>(&aa.a);
++#else
+         msg.msg_name = &aa.a;
++#endif
+         setPortAndAddress(header.destinationPort, header.destinationAddress,
+                           &aa, &msg.msg_namelen);
+     }

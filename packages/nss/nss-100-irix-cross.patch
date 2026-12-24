@@ -1,0 +1,229 @@
+diff --git a/coreconf/IRIX.mk b/coreconf/IRIX.mk
+--- a/coreconf/IRIX.mk
++++ b/coreconf/IRIX.mk
+@@ -19,11 +19,13 @@
+ DEFAULT_COMPILER = cc
+ 
+ ifdef NS_USE_GCC
++	ifndef CROSS_COMPILE
+ 	CC		= gcc
+-	AS		= $(CC) -x assembler-with-cpp
+-	ODD_CFLAGS	= -Wall -Wno-format -Wno-switch
++	endif
++	AS		= $(CC) -x assembler-with-cpp -mips3 -mabi=n32
++	ODD_CFLAGS	= -Wall -Wno-format -Wno-switch -Wno-char-subscripts
+ 	ifdef BUILD_OPT
+-		OPTIMIZER	= -O6
++		OPTIMIZER	= -O2
+ 	endif
+ else
+ 	CC	= cc
+@@ -56,7 +58,9 @@
+ 
+ CPU_ARCH	= mips
+ 
++ifndef CROSS_COMPILE
+ RANLIB		= /bin/true
++endif
+ # For purify
+ # NOTE: should always define _SGI_MP_SOURCE
+ NOMD_OS_CFLAGS += $(ODD_CFLAGS) -D_SGI_MP_SOURCE
+@@ -66,6 +70,13 @@
+ 	OS_CFLAGS += -MDupdate $(DEPENDENCIES)
+ endif
+ 
++ifdef NS_USE_GCC
++MKSHLIB     = $(CC) -shared -Wl,-soname,$(@:$(OBJDIR)/%.so=%.so) $(DSO_LDOPTS)
++DSO_LDOPTS	=
++ifdef DSO_BACKEND
++	DSO_LDOPTS += -Wl,-soname,$(DSO_NAME)
++endif
++else
+ ifeq ($(USE_N32),1)
+ 	SHLIB_LD_OPTS	+= -n32 -mips3
+ endif
+@@ -82,6 +93,7 @@
+ ifdef DSO_BACKEND
+ 	DSO_LDOPTS += -soname $(DSO_NAME)
+ endif
++endif
+ 
+ #
+ # Revision notes:
+diff --git a/coreconf/nsinstall/Makefile b/coreconf/nsinstall/Makefile
+--- a/coreconf/nsinstall/Makefile
++++ b/coreconf/nsinstall/Makefile
+@@ -27,10 +27,22 @@
+ 
+ ifdef NATIVE_CC
+ CC=$(NATIVE_CC)
++else
++ifdef CROSS_COMPILE
++CC=gcc
++endif
+ endif
+ 
+ ifdef NATIVE_FLAGS
+ OS_CFLAGS=$(NATIVE_FLAGS)
++else
++ifdef CROSS_COMPILE
++OS_CFLAGS=
++OS_CPPFLAGS=
++OS_LDFLAGS=
++LDFLAGS=
++XCFLAGS=
++endif
+ endif
+ 
+ include $(DEPTH)/coreconf/rules.mk
+diff --git a/lib/freebl/lowhash_vector.c b/lib/freebl/lowhash_vector.c
+--- a/lib/freebl/lowhash_vector.c
++++ b/lib/freebl/lowhash_vector.c
+@@ -40,11 +40,14 @@
+ #define PR_GetDirectorySeparator() '/'
+ #define PR_LoadLibraryWithFlags(libspec, flags) \
+     (PRLibrary *)dlopen(libSpec.value.pathname, RTLD_NOW | RTLD_LOCAL)
++#if defined(sgi)
++#define PR_GetLibraryFilePathname(name, addr) (NULL)
++#else
+ #define PR_GetLibraryFilePathname(name, addr) \
+     freebl_lowhash_getLibraryFilePath(addr)
+ 
+ static char *
+-freebl_lowhash_getLibraryFilePath(void *addr)
++freebl_lowhash_getLibraryFilePath(const void *addr)
+ {
+     Dl_info dli;
+     if (dladdr(addr, &dli) == 0) {
+@@ -52,6 +55,7 @@
+     }
+     return strdup(dli.dli_fname);
+ }
++#endif
+ 
+ /*
+  * The PR_LoadLibraryWithFlags call above defines this variable away, so we
+diff --git a/lib/freebl/Makefile b/lib/freebl/Makefile
+--- a/lib/freebl/Makefile
++++ b/lib/freebl/Makefile
+@@ -197,7 +197,7 @@
+ ifeq ($(USE_N32),1)
+     ASFILES  = mpi_mips.s
+     ifeq ($(NS_USE_GCC),1)
+-	ASFLAGS = -Wp,-P -Wp,-traditional -O -mips3
++	ASFLAGS = -Wp,-P -Wp,-traditional-cpp -mabi=n32 -mips3
+     else
+ 	ASFLAGS = -O -OPT:Olimit=4000 -dollar -fullwarn -xansi -n32 -mips3 
+     endif
+diff --git a/lib/freebl/mpi/mpi_mips.s b/lib/freebl/mpi/mpi_mips.s
+--- a/lib/freebl/mpi/mpi_mips.s
++++ b/lib/freebl/mpi/mpi_mips.s
+@@ -6,8 +6,6 @@
+         .set    noat
+ 
+         .section        .text, 1, 0x00000006, 4, 4
+-.text:
+-        .section        .text
+ 
+         .ent    s_mpv_mul_d_add
+         .globl  s_mpv_mul_d_add
+diff --git a/lib/freebl/stubs.c b/lib/freebl/stubs.c
+--- a/lib/freebl/stubs.c
++++ b/lib/freebl/stubs.c
+@@ -457,6 +457,10 @@
+ extern char *
+ PR_GetLibraryFilePathname_stub(const char *name, PRFuncPtr addr)
+ {
++#if defined(sgi)
++    STUB_SAFE_CALL2(PR_GetLibraryFilePathname, name, addr);
++    return NULL;
++#else
+     Dl_info dli;
+     char *result;
+ 
+@@ -470,6 +474,7 @@
+         strcpy(result, dli.dli_fname);
+     }
+     return result;
++#endif
+ }
+ 
+ #include <errno.h>
+diff --git a/lib/freebl/unix_rand.c b/lib/freebl/unix_rand.c
+--- a/lib/freebl/unix_rand.c
++++ b/lib/freebl/unix_rand.c
+@@ -403,7 +403,6 @@
+ #undef PRIVATE
+ #include <sys/mman.h>
+ #include <sys/syssgi.h>
+-#include <sys/immu.h>
+ #include <sys/systeminfo.h>
+ #include <sys/utsname.h>
+ #include <wait.h>
+@@ -451,7 +450,6 @@
+     static int cntr_size;
+     int mfd;
+     long s0[2];
+-    struct timeval tv;
+ 
+ #ifndef SGI_CYCLECNTR_SIZE
+ #define SGI_CYCLECNTR_SIZE 165 /* Size user needs to use to read CC */
+diff --git a/lib/freebl/verified/kremlib.h b/lib/freebl/verified/kremlib.h
+--- a/lib/freebl/verified/kremlib.h
++++ b/lib/freebl/verified/kremlib.h
+@@ -16,6 +16,7 @@
+ #ifndef __KREMLIB_H
+ #define __KREMLIB_H
+ 
++#include <stdint.h>
+ #include "kremlib_base.h"
+ 
+ /* For tests only: we might need this function to be forward-declared, because
+diff --git a/lib/Makefile b/lib/Makefile
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -38,9 +38,11 @@
+ 
+ ifndef MOZILLA_CLIENT
+ ifeq ($(OS_ARCH),Linux)
++ifneq ($(OS_TARGET),IRIX)
+ SYSINIT_SRCDIR = sysinit  # Add the sysinit directory to DIRS.
+ endif
+ endif
++endif
+ 
+ ifndef NSS_DISABLE_DBM
+ DBM_SRCDIR = dbm  # Add the dbm directory to DIRS.
+diff --git a/lib/zlib/gzlib.c b/lib/zlib/gzlib.c
+--- a/lib/zlib/gzlib.c
++++ b/lib/zlib/gzlib.c
+@@ -4,6 +4,7 @@
+  */
+ 
+ #include "gzguts.h"
++#include <unistd.h>
+ 
+ #if defined(_LARGEFILE64_SOURCE) && _LFS64_LARGEFILE-0
+ #  define LSEEK lseek64
+diff --git a/lib/zlib/gzread.c b/lib/zlib/gzread.c
+--- a/lib/zlib/gzread.c
++++ b/lib/zlib/gzread.c
+@@ -4,6 +4,7 @@
+  */
+ 
+ #include "gzguts.h"
++#include <unistd.h>
+ 
+ /* Local functions */
+ local int gz_load OF((gz_statep, unsigned char *, unsigned, unsigned *));
+diff --git a/lib/zlib/gzwrite.c b/lib/zlib/gzwrite.c
+--- a/lib/zlib/gzwrite.c
++++ b/lib/zlib/gzwrite.c
+@@ -4,6 +4,7 @@
+  */
+ 
+ #include "gzguts.h"
++#include <unistd.h>
+ 
+ /* Local functions */
+ local int gz_init OF((gz_statep));

@@ -1,0 +1,21 @@
+Index: qtbase-everywhere-src-5.13.2/src/corelib/global/qnumeric_p.h
+===================================================================
+--- qtbase-everywhere-src-5.13.2.orig/src/corelib/global/qnumeric_p.h
++++ qtbase-everywhere-src-5.13.2/src/corelib/global/qnumeric_p.h
+@@ -109,6 +109,16 @@ Q_DECL_CONST_FUNCTION static inline bool
+ Q_DECL_CONST_FUNCTION static inline bool isnan(float f) { return math_h_isnan(f); }
+ Q_DECL_CONST_FUNCTION static inline bool isinf(float f) { return math_h_isinf(f); }
+ Q_DECL_CONST_FUNCTION static inline bool isfinite(float f) { return math_h_isfinite(f); }
++#elif defined(__sgi)
++// IRIX 6.5 GCC 9 has no std isnan etc in cmath (Qt 5.13.2).
++// libstdc++ turns off C99 math as IRIX lacks isinf.
++// Builtins need no libm symbols.
++Q_DECL_CONST_FUNCTION static inline bool isnan(double d) { return __builtin_isnan(d); }
++Q_DECL_CONST_FUNCTION static inline bool isinf(double d) { return __builtin_isinf(d); }
++Q_DECL_CONST_FUNCTION static inline bool isfinite(double d) { return __builtin_isfinite(d); }
++Q_DECL_CONST_FUNCTION static inline bool isnan(float f) { return __builtin_isnan(f); }
++Q_DECL_CONST_FUNCTION static inline bool isinf(float f) { return __builtin_isinf(f); }
++Q_DECL_CONST_FUNCTION static inline bool isfinite(float f) { return __builtin_isfinite(f); }
+ #else
+ Q_DECL_CONST_FUNCTION static inline bool isnan(double d) { return std::isnan(d); }
+ Q_DECL_CONST_FUNCTION static inline bool isinf(double d) { return std::isinf(d); }
