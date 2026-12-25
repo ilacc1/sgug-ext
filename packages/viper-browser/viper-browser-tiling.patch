@@ -1,0 +1,283 @@
+--- a/Browser/Web/WebView.h
++++ b/Browser/Web/WebView.h
+@@ -2,6 +2,8 @@
+ #define WEBVIEW_H
+ 
+ #include <QWebView>
++#include <QHash>
++#include <QPixmap>
+ 
+ class WebLinkLabel;
+ class WebPage;
+@@ -53,8 +55,13 @@
+ private slots:
+     /// Called when a download is requested
+     void requestDownload(const QNetworkRequest &request);
++    void clearTileCache();
++    void invalidateTiles(const QRect &dirtyRect);
+ 
+ protected:
++    /// Paints the view using a bounded page-coordinate tile cache
++    virtual void paintEvent(QPaintEvent *event) override;
++
+     /// Event handler for context menu displays
+     virtual void contextMenuEvent(QContextMenuEvent *event) override;
+ 
+@@ -89,8 +96,11 @@
+ private:
+     /// Adds a developer inspector option to the given menu, if the developer setting is enabled
+     void addInspectorIfEnabled(QMenu *menu);
++    void trimTileCache();
+ 
+ private:
++    enum { TileSize = 256, MaxCachedTiles = 24 };
++
+     /// Label used to display the url of a link being hovered on by the user
+     WebLinkLabel *m_labelLinkRef;
+ 
+@@ -99,6 +109,11 @@
+ 
+     /// Load progress
+     int m_progress;
++
++    /// Bounded page-coordinate tile cache
++    QHash<quint64, QPixmap> m_tileCache;
++    QHash<quint64, quint64> m_tileAge;
++    quint64 m_tileTick;
+ };
+ 
+ #endif // WEBVIEW_H
+--- a/Browser/Web/WebView.cpp
++++ b/Browser/Web/WebView.cpp
+@@ -6,8 +6,13 @@
+ #include <QLabel>
+ #include <QMenu>
+ #include <QMimeData>
++#include <QPainter>
++#include <QPaintEvent>
+ #include <QUrl>
++#include <QWebFrame>
+ #include <QWebHitTestResult>
++#include <QWebPage>
++#include <QWebSettings>
+ #include <QWheelEvent>
+ 
+ #include "BrowserApplication.h"
+@@ -20,16 +25,33 @@
+ #include "WebLinkLabel.h"
+ #include "WebPage.h"
+ 
++namespace {
++
++quint64 viewTileKey(const QPoint &origin)
++{
++    return (quint64(quint32(origin.x())) << 32) | quint64(quint32(origin.y()));
++}
++
++int floorTile(int value)
++{
++    if (value >= 0)
++        return (value / 256) * 256;
++    return -(((-value + 255) / 256) * 256);
++}
++
++}
++
+ WebView::WebView(QWidget *parent) :
+     QWebView(parent),
+     m_page(new WebPage(this)),
+-    m_progress(0)
++    m_progress(0),
++    m_tileTick(0)
+ {
+     setAcceptDrops(true);
+     setPage(m_page);
+ 
+     // Setup link hover label
+-    m_labelLinkRef = nullptr;
++    m_labelLinkRef = new WebLinkLabel(this, m_page);
+ 
+     connect(this, &WebView::loadProgress, [=](int value){
+        m_progress = value;
+@@ -37,6 +59,12 @@
+ 
+     // Connect QWebPage signals to slots in the web view
+     connect(m_page, &WebPage::downloadRequested, this, &WebView::requestDownload);
++    connect(m_page, &QWebPage::repaintRequested, this, &WebView::invalidateTiles);
++    connect(m_page, &QWebPage::loadStarted, this, &WebView::clearTileCache);
++    connect(m_page, &QWebPage::loadFinished, this, &WebView::clearTileCache);
++    connect(m_page->mainFrame(), &QWebFrame::contentsSizeChanged, this, [this](const QSize &) {
++        clearTileCache();
++    });
+ }
+ 
+ void WebView::setPrivate(bool value)
+@@ -85,17 +113,138 @@
+ void WebView::resetZoom()
+ {
+     setZoomFactor(1.0);
++    clearTileCache();
+ }
+ 
+ void WebView::zoomIn()
+ {
+     setZoomFactor(zoomFactor() + 0.1);
++    clearTileCache();
+ }
+ 
+ void WebView::zoomOut()
+ {
+     qreal currentZoom = zoomFactor();
+     setZoomFactor(std::max(currentZoom - 0.1, 0.1));
++    clearTileCache();
++}
++
++void WebView::clearTileCache()
++{
++    if (!m_tileCache.isEmpty() || !m_tileAge.isEmpty()) {
++        m_tileCache.clear();
++        m_tileAge.clear();
++        m_tileTick = 0;
++        update();
++    }
++}
++
++void WebView::trimTileCache()
++{
++    while (m_tileCache.size() > MaxCachedTiles) {
++        quint64 oldestKey = 0;
++        quint64 oldestAge = ~quint64(0);
++        bool found = false;
++        for (QHash<quint64, quint64>::const_iterator it = m_tileAge.constBegin();
++             it != m_tileAge.constEnd(); ++it) {
++            if (it.value() < oldestAge) {
++                oldestAge = it.value();
++                oldestKey = it.key();
++                found = true;
++            }
++        }
++        if (!found)
++            break;
++        m_tileCache.remove(oldestKey);
++        m_tileAge.remove(oldestKey);
++    }
++}
++
++void WebView::invalidateTiles(const QRect &dirtyRect)
++{
++    if (dirtyRect.isEmpty())
++        return;
++
++    QWebFrame *frame = page() ? page()->mainFrame() : 0;
++    if (!frame)
++        return;
++
++    const QPoint scroll = frame->scrollPosition();
++    const QRect rects[2] = { dirtyRect, dirtyRect.translated(scroll) };
++    for (int i = 0; i < 2; ++i) {
++        const QRect &r = rects[i];
++        if (r.isEmpty())
++            continue;
++        const int startX = floorTile(r.left());
++        const int startY = floorTile(r.top());
++        for (int y = startY; y <= r.bottom(); y += TileSize) {
++            for (int x = startX; x <= r.right(); x += TileSize) {
++                const quint64 key = viewTileKey(QPoint(x, y));
++                m_tileCache.remove(key);
++                m_tileAge.remove(key);
++            }
++        }
++    }
++}
++
++void WebView::paintEvent(QPaintEvent *event)
++{
++    QWebFrame *frame = page() ? page()->mainFrame() : 0;
++    if (!frame) {
++        QWebView::paintEvent(event);
++        return;
++    }
++
++    QPainter painter(this);
++    painter.setRenderHints(renderHints());
++    painter.setClipRegion(event->region());
++
++    QWebSettings *webSettings = settings();
++    if (!webSettings || !webSettings->testAttribute(QWebSettings::TiledBackingStoreEnabled)) {
++        frame->render(&painter, event->region());
++        return;
++    }
++
++    const QPoint scroll = frame->scrollPosition();
++    const QRect clip = event->region().boundingRect();
++    const QRect viewport = rect();
++    const int startX = floorTile(scroll.x() + clip.left());
++    const int startY = floorTile(scroll.y() + clip.top());
++
++    for (int y = startY; y <= scroll.y() + clip.bottom(); y += TileSize) {
++        for (int x = startX; x <= scroll.x() + clip.right(); x += TileSize) {
++            const QPoint contentOrigin(x, y);
++            const QRect viewRect(x - scroll.x(), y - scroll.y(), TileSize, TileSize);
++            if (!viewRect.intersects(event->rect()))
++                continue;
++
++            if (viewport.contains(viewRect)) {
++                const quint64 key = viewTileKey(contentOrigin);
++                QHash<quint64, QPixmap>::const_iterator it = m_tileCache.constFind(key);
++                QPixmap tilePixmap;
++                if (it == m_tileCache.constEnd()) {
++                    tilePixmap = QPixmap(TileSize, TileSize);
++                    tilePixmap.fill(palette().color(QPalette::Base));
++                    QPainter tilePainter(&tilePixmap);
++                    tilePainter.setRenderHints(renderHints());
++                    tilePainter.translate(-viewRect.x(), -viewRect.y());
++                    frame->render(&tilePainter, QWebFrame::ContentsLayer, QRegion(viewRect));
++                    tilePainter.end();
++                    m_tileCache.insert(key, tilePixmap);
++                    m_tileAge.insert(key, ++m_tileTick);
++                    trimTileCache();
++                } else {
++                    tilePixmap = it.value();
++                    m_tileAge[key] = ++m_tileTick;
++                }
++                painter.drawPixmap(viewRect.topLeft(), tilePixmap);
++            } else {
++                frame->render(&painter, QWebFrame::ContentsLayer, QRegion(viewRect));
++            }
++        }
++    }
++
++    frame->render(&painter, QWebFrame::ScrollBarLayer | QWebFrame::PanIconLayer, event->region());
+ }
+ 
+ void WebView::requestDownload(const QNetworkRequest &request)
+@@ -186,16 +335,15 @@
+ {
+     // move label
+     QPoint labelPos(0, std::max(parentWidget()->geometry().height() - 17, 0));
+-    if (m_labelLinkRef)
+-        m_labelLinkRef->move(labelPos);
++    m_labelLinkRef->move(labelPos);
+ 
++    clearTileCache();
+     QWebView::resizeEvent(event);
+ }
+ 
+ void WebView::wheelEvent(QWheelEvent *event)
+ {
+-    if (m_labelLinkRef)
+-        m_labelLinkRef->hide();
++    m_labelLinkRef->hide();
+     QWebView::wheelEvent(event);
+ }
+ 
+--- a/Browser/Settings.cpp
++++ b/Browser/Settings.cpp
+@@ -57,6 +57,7 @@
+     settings->setAttribute(QWebSettings::LocalStorageEnabled,               true);
+     settings->setAttribute(QWebSettings::OfflineStorageDatabaseEnabled,     true);
+     settings->setAttribute(QWebSettings::OfflineWebApplicationCacheEnabled, true);
++    settings->setAttribute(QWebSettings::TiledBackingStoreEnabled,            true);
+ 
+     settings->setFontFamily(QWebSettings::StandardFont,       m_settings.value(QStringLiteral("StandardFont")).toString());
+     settings->setFontFamily(QWebSettings::SerifFont,          m_settings.value(QStringLiteral("SerifFont")).toString());

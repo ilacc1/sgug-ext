@@ -13,7 +13,7 @@
 
 Name:           java-1.8.0-openjdk
 Version:        1.8.0.272.b10
-Release:        3.sgug
+Release:        4.sgug
 Summary:        OpenJDK 8 SDK for IRIX
 License:        GPLv2 with exceptions
 URL:            https://openjdk.java.net/
@@ -73,6 +73,10 @@ done
 /usr/sgug/bin/*
 
 %changelog
+* Fri Dec 25 2026 Ivan <ivan@example.com> - 1.8.0.272.b10-4.sgug
+- Fix Shark invokeinterface calls to java.lang.Object methods
+- Tune Shark defaults on IRIX: disable OSR, raise compile threshold, aggressive codegen
+
 * Wed Dec 23 2026 Ivan <ivan@example.com> - 1.8.0.272.b10-3.sgug
 - Add native IRIX SGI Audio JavaSound backend
 - Fix AWT library loading, MethodHandle intrinsics, fontconfig, and Java2D

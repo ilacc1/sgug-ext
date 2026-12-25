@@ -494,6 +494,31 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
        break;
  
      case T_OBJECT:
+diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '--exclude=configure.real' openjdk8-pristine/hotspot/src/cpu/zero/vm/shark_globals_zero.hpp /home/ivan/development/openjdk-ports/openjdk8/jdk8u272-b10/hotspot/src/cpu/zero/vm/shark_globals_zero.hpp
+--- a/hotspot/src/cpu/zero/vm/shark_globals_zero.hpp	2021-03-04 00:23:02.000000000 +0000
++++ b/hotspot/src/cpu/zero/vm/shark_globals_zero.hpp	2026-12-25 01:31:11.174939299 +0000
+@@ -35,10 +35,21 @@
+ define_pd_global(bool,     InlineIntrinsics,             false);
+ define_pd_global(bool,     PreferInterpreterNativeStubs, false);
+ define_pd_global(bool,     ProfileTraps,                 false);
++#ifdef IRIX
++// Shark OSR code is slower than the Zero interpreter on IRIX.
++define_pd_global(bool,     UseOnStackReplacement,        false);
++#else
+ define_pd_global(bool,     UseOnStackReplacement,        true );
++#endif
+ define_pd_global(bool,     TieredCompilation,            false);
+ 
++#ifdef IRIX
++// Avoid compiling short-lived methods; normal Shark-compiled methods are
++// faster, but compile overhead dominates short runs on IRIX.
++define_pd_global(intx,     CompileThreshold,             10000);
++#else
+ define_pd_global(intx,     CompileThreshold,             1500);
++#endif
+ define_pd_global(intx,     Tier2CompileThreshold,        1500);
+ define_pd_global(intx,     Tier3CompileThreshold,        2500);
+ define_pd_global(intx,     Tier4CompileThreshold,        4500);
 diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '--exclude=configure.real' openjdk8-pristine/hotspot/src/cpu/zero/vm/stubGenerator_zero.cpp /home/ivan/development/openjdk-ports/openjdk8/jdk8u272-b10/hotspot/src/cpu/zero/vm/stubGenerator_zero.cpp
 --- a/hotspot/src/cpu/zero/vm/stubGenerator_zero.cpp	2021-03-04 00:23:02.000000000 +0000
 +++ b/hotspot/src/cpu/zero/vm/stubGenerator_zero.cpp	2026-12-21 00:27:18.575226950 +0000
@@ -1192,7 +1217,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
  
 diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '--exclude=configure.real' openjdk8-pristine/hotspot/src/os_cpu/linux_zero/vm/os_linux_zero.cpp /home/ivan/development/openjdk-ports/openjdk8/jdk8u272-b10/hotspot/src/os_cpu/linux_zero/vm/os_linux_zero.cpp
 --- a/hotspot/src/os_cpu/linux_zero/vm/os_linux_zero.cpp	2021-03-04 00:23:02.000000000 +0000
-+++ b/hotspot/src/os_cpu/linux_zero/vm/os_linux_zero.cpp	2026-12-23 19:17:41.263124905 +0000
++++ b/hotspot/src/os_cpu/linux_zero/vm/os_linux_zero.cpp	2026-12-25 02:47:41.471575011 +0000
 @@ -53,6 +53,10 @@
  #include "runtime/timer.hpp"
  #include "utilities/events.hpp"
@@ -1802,7 +1827,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
  }
 diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '--exclude=configure.real' openjdk8-pristine/hotspot/src/share/vm/shark/sharkCompiler.cpp /home/ivan/development/openjdk-ports/openjdk8/jdk8u272-b10/hotspot/src/share/vm/shark/sharkCompiler.cpp
 --- a/hotspot/src/share/vm/shark/sharkCompiler.cpp	2021-03-04 00:23:02.000000000 +0000
-+++ b/hotspot/src/share/vm/shark/sharkCompiler.cpp	2026-12-23 03:38:23.498139012 +0000
++++ b/hotspot/src/share/vm/shark/sharkCompiler.cpp	2026-12-25 02:47:41.802026019 +0000
 @@ -63,27 +63,38 @@
    _execution_engine_lock = new Monitor(Mutex::leaf, "SharkExecutionEngineLock");
    MutexLocker locker(execution_engine_lock());
@@ -1849,7 +1874,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
  
    std::vector<const char*> args;
    args.push_back(""); // program name
-@@ -107,10 +118,18 @@
+@@ -107,20 +118,25 @@
    // Create the JIT
    std::string ErrorMsg;
  
@@ -1871,7 +1896,17 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
    builder.setEngineKind(EngineKind::JIT);
    builder.setErrorStr(&ErrorMsg);
    if (! fnmatch(SharkOptimizationLevel, "None", 0)) {
-@@ -133,7 +152,7 @@
+-    tty->print_cr("Shark optimization level set to: None");
+     builder.setOptLevel(llvm::CodeGenOpt::None);
+   } else if (! fnmatch(SharkOptimizationLevel, "Less", 0)) {
+-    tty->print_cr("Shark optimization level set to: Less");
+     builder.setOptLevel(llvm::CodeGenOpt::Less);
+   } else if (! fnmatch(SharkOptimizationLevel, "Aggressive", 0)) {
+-    tty->print_cr("Shark optimization level set to: Aggressive");
+     builder.setOptLevel(llvm::CodeGenOpt::Aggressive);
+   } // else Default is selected by, well, default :-)
+   _execution_engine = builder.create();
+@@ -133,7 +149,7 @@
      exit(1);
    }
  
@@ -1880,7 +1915,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
  
    // All done
    set_state(initialized);
-@@ -143,6 +162,14 @@
+@@ -143,6 +159,14 @@
    ShouldNotCallThis();
  }
  
@@ -1895,7 +1930,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
  void SharkCompiler::compile_method(ciEnv*    env,
                                     ciMethod* target,
                                     int       entry_bci) {
-@@ -165,7 +192,7 @@
+@@ -165,7 +189,7 @@
    }
  
    // Create the recorders
@@ -1904,7 +1939,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
    env->set_oop_recorder(new OopRecorder(&arena));
    OopMapSet oopmaps;
    env->set_debug_info(new DebugInformationRecorder(env->oop_recorder()));
-@@ -183,6 +210,7 @@
+@@ -183,6 +207,7 @@
    SharkEntry *entry = (SharkEntry *) cb.malloc(sizeof(SharkEntry));
  
    // Build the LLVM IR for the method
@@ -1912,7 +1947,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
    Function *function = SharkFunction::build(env, &builder, flow, name);
    if (env->failing()) {
      return;
-@@ -239,6 +267,7 @@
+@@ -239,6 +264,7 @@
    SharkEntry *entry = (SharkEntry *) cb.malloc(sizeof(SharkEntry));
  
    // Build the LLVM IR for the method
@@ -1920,7 +1955,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
    SharkNativeWrapper *wrapper = SharkNativeWrapper::build(
      &builder, target, name, arg_types, return_type);
  
-@@ -262,8 +291,10 @@
+@@ -262,8 +288,10 @@
                                           const char* name) {
    // Print the LLVM bitcode, if requested
    if (SharkPrintBitcodeOf != NULL) {
@@ -1933,7 +1968,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
    }
  
    if (SharkVerifyFunction != NULL) {
-@@ -278,6 +309,9 @@
+@@ -278,6 +306,9 @@
    {
      MutexLocker locker(execution_engine_lock());
      free_queued_methods();
@@ -1943,7 +1978,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
  
  #ifndef NDEBUG
  #if SHARK_LLVM_VERSION <= 31
-@@ -297,11 +331,11 @@
+@@ -297,11 +328,11 @@
  #undef setCurrentDebugType
  #endif
  #endif // !NDEBUG
@@ -1956,7 +1991,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
    entry->set_function(function);
    entry->set_context(context());
    address code_start = entry->code_start();
-@@ -341,7 +375,9 @@
+@@ -341,7 +372,9 @@
      if (function == NULL)
        break;
  
@@ -2050,6 +2085,31 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
  
  class SharkContext;
  
+diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '--exclude=configure.real' openjdk8-pristine/hotspot/src/share/vm/shark/shark_globals.hpp /home/ivan/development/openjdk-ports/openjdk8/jdk8u272-b10/hotspot/src/share/vm/shark/shark_globals.hpp
+--- a/hotspot/src/share/vm/shark/shark_globals.hpp	2021-03-04 00:23:02.000000000 +0000
++++ b/hotspot/src/share/vm/shark/shark_globals.hpp	2026-12-25 01:31:17.768129870 +0000
+@@ -31,6 +31,12 @@
+ # include "shark_globals_zero.hpp"
+ #endif
+ 
++#ifdef IRIX
++#define SHARK_OPTIMIZATION_LEVEL_DEFAULT "Aggressive"
++#else
++#define SHARK_OPTIMIZATION_LEVEL_DEFAULT "Default"
++#endif
++
+ #define SHARK_FLAGS(develop, develop_pd, product, product_pd, diagnostic, notproduct) \
+                                                                               \
+   product(intx, MaxNodeLimit, 65000,                                          \
+@@ -43,7 +49,7 @@
+   product(bool, EliminateNestedLocks, true,                                   \
+           "Eliminate nested locks of the same object when possible")          \
+                                                                               \
+-  product(ccstr, SharkOptimizationLevel, "Default",                           \
++  product(ccstr, SharkOptimizationLevel, SHARK_OPTIMIZATION_LEVEL_DEFAULT,   \
+           "The optimization level passed to LLVM, possible values: None, Less, Default and Agressive") \
+                                                                               \
+   /* compiler debugging */                                                    \
 diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '--exclude=configure.real' openjdk8-pristine/hotspot/src/share/vm/shark/sharkIntrinsics.cpp /home/ivan/development/openjdk-ports/openjdk8/jdk8u272-b10/hotspot/src/share/vm/shark/sharkIntrinsics.cpp
 --- a/hotspot/src/share/vm/shark/sharkIntrinsics.cpp	2021-03-04 00:23:02.000000000 +0000
 +++ b/hotspot/src/share/vm/shark/sharkIntrinsics.cpp	2026-12-22 22:05:56.529495713 +0000
@@ -2313,7 +2373,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
  }
 diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '--exclude=configure.real' openjdk8-pristine/hotspot/src/share/vm/shark/sharkTopLevelBlock.cpp /home/ivan/development/openjdk-ports/openjdk8/jdk8u272-b10/hotspot/src/share/vm/shark/sharkTopLevelBlock.cpp
 --- a/hotspot/src/share/vm/shark/sharkTopLevelBlock.cpp	2021-03-04 00:23:02.000000000 +0000
-+++ b/hotspot/src/share/vm/shark/sharkTopLevelBlock.cpp	2026-12-22 22:17:27.142761434 +0000
++++ b/hotspot/src/share/vm/shark/sharkTopLevelBlock.cpp	2026-12-25 02:43:51.050232096 +0000
 @@ -603,8 +603,8 @@
      builder()->SetInsertPoint(not_exact);
      builder()->CreateCondBr(
@@ -2377,7 +2437,18 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
  
    if (basic_type == T_OBJECT) // XXX or T_ARRAY?
      builder()->CreateUpdateBarrierSet(oopDesc::bs(), addr);
-@@ -1362,8 +1365,8 @@
+@@ -1286,7 +1289,9 @@
+          holder_klass->super() == NULL ||
+          !is_interface, "must match bc");
+ 
+-  bool is_forced_virtual = is_interface && holder_klass == java_lang_Object_klass();
++  bool is_forced_virtual = is_interface &&
++    (holder_klass == java_lang_Object_klass() ||
++     dest_method->vtable_index() >= 0);
+ 
+   ciKlass *holder = iter()->get_declared_method_holder();
+   ciInstanceKlass *klass =
+@@ -1362,8 +1367,8 @@
  
    // Make the call
    decache_for_Java_call(call_method);
@@ -2388,7 +2459,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
  
    // If the callee got deoptimized then reexecute in the interpreter
    BasicBlock *reexecute      = function()->CreateBlock("reexecute");
-@@ -1373,10 +1376,10 @@
+@@ -1373,10 +1378,10 @@
      reexecute, call_completed);
  
    builder()->SetInsertPoint(reexecute);
@@ -2402,7 +2473,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
    builder()->CreateBr(call_completed);
  
    // Cache after the call
-@@ -1540,8 +1543,8 @@
+@@ -1540,8 +1545,8 @@
    builder()->SetInsertPoint(subtype_check);
    builder()->CreateCondBr(
      builder()->CreateICmpNE(
@@ -2413,7 +2484,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
        LLVMValue::jbyte_constant(0)),
      is_instance, not_instance);
  
-@@ -1732,7 +1735,12 @@
+@@ -1732,7 +1737,12 @@
      heap_object = builder()->CreateIntToPtr(
        old_top, SharkType::oop_type(), "heap_object");
  
@@ -2427,7 +2498,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
      builder()->CreateCondBr(
        builder()->CreateICmpEQ(old_top, check),
        initialize, retry);
-@@ -1933,7 +1941,11 @@
+@@ -1933,7 +1943,11 @@
  
    Value *lock = builder()->CreatePtrToInt(
      monitor_header_addr, SharkType::intptr_type());
@@ -2440,7 +2511,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
    builder()->CreateCondBr(
      builder()->CreateICmpEQ(disp, check),
      acquired_fast, try_recursive);
-@@ -2018,7 +2030,11 @@
+@@ -2018,7 +2032,11 @@
      PointerType::getUnqual(SharkType::intptr_type()),
      "mark_addr");
  

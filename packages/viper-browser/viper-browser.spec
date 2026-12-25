@@ -2,7 +2,7 @@
 %global debug_package %{nil}
 Name:           viper-browser
 Version:        0.5
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Qt web browser
 License:        GPLv3
 URL:            https://github.com/LeFroid/Viper-Browser
@@ -10,6 +10,7 @@ Source0:        %{name}-%{version}.tar.gz
 Source1:        viper-browser.mips.bin
 # Viper Browser 0.5 (a2e7fb8): Qt 5.13.2 needs explicit QStyle includes.
 # Viper Browser 0.5 (a2e7fb8): IxQuick is discontinued, so use Google defaults.
+# Viper Browser 0.5: bounded page-coordinate tile cache in WebView/Settings (viper-browser-tiling.patch).
 
 BuildRequires:  gcc-c++
 BuildRequires:  qt5-qtbase-devel
