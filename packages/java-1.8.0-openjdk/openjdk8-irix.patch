@@ -69997,7 +69997,7 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
    static void trace_method_handle(MacroAssembler* _masm, const char* adaptername) PRODUCT_RETURN;
 diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '--exclude=configure.real' a/hotspot/src/share/vm/runtime/arguments.cpp b/hotspot/src/share/vm/runtime/arguments.cpp
 --- a/hotspot/src/share/vm/runtime/arguments.cpp	2021-03-04 00:23:02.000000000 +0000
-+++ b/hotspot/src/share/vm/runtime/arguments.cpp	2026-12-27 23:28:48.035940455 +0000
++++ b/hotspot/src/share/vm/runtime/arguments.cpp	2026-12-28 19:40:03.432105612 +0000
 @@ -1301,7 +1301,7 @@
      // NewSize was set on the command line and it is larger than
      // preferred_max_new_size.
@@ -70037,8 +70037,8 @@ diff -ruN '--exclude=build' '--exclude=autom4te.cache' '--exclude=config.log' '-
        reasonable_initial = limit_by_allocatable_memory(reasonable_initial);
  
 +#ifdef IRIX
-+      // Keep default startup memory small on IRIX N32.
-+      reasonable_initial = MIN2(reasonable_initial, (julong)16 * M);
++      // Use a 16 MB default startup heap on IRIX (bounded by max heap).
++      reasonable_initial = MIN2((julong)16 * M, (julong)MaxHeapSize);
 +#endif
 +
        if (PrintGCDetails && Verbose) {

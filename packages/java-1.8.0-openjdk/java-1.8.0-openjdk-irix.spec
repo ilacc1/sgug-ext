@@ -52,7 +52,7 @@
 
 Name:           java-1.8.0-openjdk
 Version:        1.8.0.272.b10
-Release:        8.sgug
+Release:        9.sgug
 Summary:        OpenJDK 8 SDK for IRIX
 License:        GPLv2 with exceptions
 URL:            https://openjdk.java.net/
@@ -111,6 +111,9 @@ done
 /usr/sgug/bin/*
 
 %changelog
+* Mon Dec 28 2026 Ivan <ivan@example.com> - 1.8.0.272.b10-9.sgug
+- Use a 16 MB default initial heap on IRIX
+
 * Mon Dec 28 2026 Ivan <ivan@example.com> - 1.8.0.272.b10-8.sgug
 - Fix IRIX timed-wait clock mismatch causing idle CPU spin and gettimeofday storm
 
