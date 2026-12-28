@@ -122,6 +122,16 @@ Follow `cross-toolchain/README.md` for installation and usage. The archive conta
 
 The packaged binutils carries the IRIX non-primary GOT `R_MIPS_REL32` fix required by the JIT-off QtWebKit/CLoop work. The toolchain packages are Fedora host packages and are intentionally kept separate from the IRIX `/usr/sgugextrepo` yum repository.
 
+## Building RPMs
+
+Every spec under `packages/` embeds the IRIX 6.5 N32 target, OS/platform, filesystem prefix, and cross-toolchain macros, so no external rpm macro file or extra `rpmbuild` flags are required. With the cross toolchain and sysroot installed in the documented locations, build any package with the included helper:
+
+```shell
+./build-rpm.sh packages/java-1.8.0-openjdk/java-1.8.0-openjdk-irix.spec
+```
+
+The helper stages the package source inputs into a writable topdir (`.rpmbuild/` by default, or `RPMBUILD_TOPDIR=/path`) and invokes standard `rpmbuild -ba --nocheck`. Outputs are written under that topdir's `RPMS/` and `SRPMS/` directories.
+
 ## Source package layout
 
 Each directory under `packages/` is a complete source package input directory, matching the sgug-ext canonical source layout. For example:
