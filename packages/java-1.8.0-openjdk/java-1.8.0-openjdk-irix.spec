@@ -13,19 +13,18 @@
 
 Name:           java-1.8.0-openjdk
 Version:        1.8.0.272.b10
-Release:        4.sgug
+Release:        8.sgug
 Summary:        OpenJDK 8 SDK for IRIX
 License:        GPLv2 with exceptions
 URL:            https://openjdk.java.net/
 Source0:        jdk8u272-b10.tar.gz
-# IRIX 6.5 n32 port: Zero interpreter, Shark JIT LLVM 5.0.2 MCJIT backend,
+# IRIX 6.5 n32 port: C2 Server JIT N32 backend, MethodHandles support,
 # IRIX runtime fixes, native SGI Audio backend, and X11/MIT-SHM Java2D
 # graphics with fontconfig/Type1 font support.
 Patch100:       openjdk8-irix.patch
 
 %description
-OpenJDK 8 SDK with the Shark JIT compiled via LLVM MCJIT, cross-built
-for IRIX 6.5 n32.
+OpenJDK 8 SDK with the C2 Server JIT, cross-built for IRIX 6.5 n32.
 
 %prep
 %setup -q -n jdk8u-jdk8u272-b10
@@ -48,7 +47,7 @@ bash ./configure \
   --with-cups=%{sysroot} \
   --with-freetype-include=%{sysroot}/include/freetype2 \
   --with-freetype-lib=%{sysroot}/lib32 \
-  --with-jvm-variants=zeroshark \
+  --with-jvm-variants=server \
   --disable-debug-symbols \
   --with-debug-level=release \
   --with-extra-cflags="-include %{_builddir}/jdk8u-jdk8u272-b10/jdk/src/solaris/native/common/irix_compat.h" \
@@ -62,7 +61,7 @@ make JOBS=16 images
 %install
 cd %{_builddir}/jdk8u-jdk8u272-b10
 install -d %{buildroot}%{jvmhome}
-cp -a build/irix-mips-normal-zeroshark-release/images/j2sdk-image/. %{buildroot}%{jvmhome}/
+cp -a build/irix-mips-normal-server-release/images/j2sdk-image/. %{buildroot}%{jvmhome}/
 install -d %{buildroot}/usr/sgug/bin
 for f in %{buildroot}%{jvmhome}/bin/*; do
   ln -sf ../lib/jvm/java-1.8.0-openjdk/bin/$(basename "$f") %{buildroot}/usr/sgug/bin/$(basename "$f")
@@ -73,6 +72,21 @@ done
 /usr/sgug/bin/*
 
 %changelog
+* Mon Dec 28 2026 Ivan <ivan@example.com> - 1.8.0.272.b10-8.sgug
+- Fix IRIX timed-wait clock mismatch causing idle CPU spin and gettimeofday storm
+
+* Mon Dec 28 2026 Ivan <ivan@example.com> - 1.8.0.272.b10-7.sgug
+- Fix IRIX libnet NET_* close/I/O backend for web servers and sockets
+
+* Sun Dec 27 2026 Ivan <ivan@example.com> - 1.8.0.272.b10-6.sgug
+- Remove spurious /proc/cpuinfo warning on IRIX
+- Default IRIX heap to 16 MB initial / 32 MB max so the VM starts without -Xmx
+- Add IRIX NIO UnixConstants template so NIO file I/O works
+
+* Sun Dec 27 2026 Ivan <ivan@example.com> - 1.8.0.272.b10-5.sgug
+- Add C2 Server JIT N32 backend for IRIX
+- Fix N32 native calls, MethodHandles, long/double, monitor, and interpreter paths
+
 * Fri Dec 25 2026 Ivan <ivan@example.com> - 1.8.0.272.b10-4.sgug
 - Fix Shark invokeinterface calls to java.lang.Object methods
 - Tune Shark defaults on IRIX: disable OSR, raise compile threshold, aggressive codegen

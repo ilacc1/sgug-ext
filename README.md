@@ -97,6 +97,8 @@ woff2
 xkeyboard-config
 ```
 
+The `java-1.8.0-openjdk` package is an IRIX 6.5 n32 port of OpenJDK 8 and includes the HotSpot Server VM with the C2 JIT compiler, together with IRIX-specific runtime, networking, audio, and AWT/X11 support.
+
 The IRIX repository tarball contains the binary RPMs from the canonical sgug-ext output tree (mips and noarch packages) and repository metadata under `/usr/sgugextrepo`.
 
 ## Cross-compilation toolchain
